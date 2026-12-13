@@ -1,26 +1,97 @@
 @import "tailwindcss";
 
+/*
+  Design : Fluent UI v9 officiel (@fluentui/react-components), couleurs pleines (aucun dégradé).
+  Fond blanc neutre, thème clair uniquement. Tailwind ne sert qu'à la mise en page.
+  Formes : boutons en pilule, champs 8 px, cartes 12 px, dialogues 16 px (règle unique, appliquée partout).
+*/
 :root {
+  color-scheme: light;
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #242424;
+  --surface-alt: #fafafa;
+  --border: #e0e0e0;
+  --muted: #616161;
+  --brand: #0f6cbd;
+  --brand-tint: #ebf3fc;
+  --danger: #b10e1c;
+  --ok: #107c10;
+
+  /* Couleurs pleines : pas de dégradé. */
+  --xg-gradient: #0f6cbd;
+  --xg-vivid: #0f6cbd;
+  --xg-wash: #ebf3fc;
+  --shadow-card: 0 0 2px rgb(0 0 0 / 0.12), 0 2px 4px rgb(0 0 0 / 0.08);
+  --shadow-raised: 0 0 2px rgb(0 0 0 / 0.12), 0 8px 16px rgb(0 0 0 / 0.14);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --color-surface-alt: var(--surface-alt);
+  --color-line: var(--border);
+  --color-muted: var(--muted);
+  --color-accent: var(--brand);
+  --color-tint: var(--brand-tint);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html { background: var(--background); }
+body { background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+h1 { letter-spacing: -0.01em; }
+
+@layer components {
+  /* Bandeau de page : lavis de dégradé + filet vif en bas. */
+  .xg-pageheader {
+    position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;
+    padding: 1rem 1.25rem; border-radius: 16px; background: var(--xg-wash); border: 1px solid #d6e6f7;
   }
+  .xg-pageheader::after { content: ""; position: absolute; left: 1.25rem; right: 1.25rem; bottom: -1px; height: 2px; border-radius: 2px; background: var(--xg-vivid); opacity: 0.7; }
+
+  .xg-surface { position: relative; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: #fff; box-shadow: var(--shadow-card); }
+  .xg-surface-accent::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--xg-vivid); }
+  .xg-surface > .xg-pad { padding: 1.25rem; }
+
+  .xg-tablewrap { overflow: auto; border: 1px solid var(--border); border-radius: 12px; background: #fff; box-shadow: var(--shadow-card); }
+  .xg-tablewrap thead th { background: var(--xg-wash); position: sticky; top: 0; }
+
+  .nav-link { position: relative; display: block; padding: 0.4375rem 0.75rem 0.4375rem 0.875rem; border-radius: 8px; color: var(--foreground); transition: background-color 120ms; }
+  .nav-link:hover { background: #f0f0f0; }
+  .nav-link[aria-current="page"] { background: var(--xg-wash); font-weight: 600; color: #0f548c; }
+  .nav-link[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 22%; bottom: 22%; width: 3px; border-radius: 3px; background: var(--xg-gradient); }
+
+  .brand-mark { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 9px; background: var(--xg-vivid); color: #fff; font-weight: 700; font-size: 0.875rem; box-shadow: none; }
+  .avatar { display: grid; place-items: center; width: 1.875rem; height: 1.875rem; border-radius: 9999px; background: var(--xg-gradient); color: #fff; font-size: 0.75rem; font-weight: 600; }
+
+  .halo { position: relative; }
+
+  /* Tuiles du tableau de bord : fond en lavis, filet vif au survol. */
+  .xg-tile { position: relative; display: block; overflow: hidden; padding: 1.25rem; border: 1px solid var(--border); border-radius: 12px; background: #fff; box-shadow: var(--shadow-card); transition: transform 150ms, box-shadow 150ms; }
+  .xg-tile::before { content: ""; position: absolute; inset: 0; background: var(--xg-wash); opacity: 0; transition: opacity 200ms; }
+  .xg-tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-raised); }
+  .xg-tile:hover::before { opacity: 1; }
+  .xg-tile > * { position: relative; }
+  .xg-tile-icon { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; margin-bottom: 0.75rem; border-radius: 10px; background: var(--xg-gradient); color: #fff; }
+
+  /* Stepper */
+  .step-dot { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; flex: none; border-radius: 9999px; font-size: 0.8125rem; font-weight: 600; border: 1.5px solid #c7c7c7; background: #fff; color: var(--muted); transition: all 150ms; }
+  .step-dot[data-state="current"] { border-color: transparent; background: var(--xg-gradient); color: #fff; box-shadow: 0 2px 6px rgb(15 108 189 / 0.35); }
+  .step-dot[data-state="done"] { border-color: transparent; background: var(--xg-gradient); color: #fff; opacity: 0.85; }
+  .step-dot[data-state="error"] { border-color: var(--danger); background: #fdf3f4; color: var(--danger); }
+  .step-bar { flex: 1; height: 3px; min-width: 1.5rem; border-radius: 3px; background: var(--border); overflow: hidden; }
+  .step-bar > span { display: block; height: 100%; width: 0; background: var(--xg-vivid); transition: width 300ms ease; }
+  .step-bar[data-done="true"] > span { width: 100%; }
+
+  .xg-total { background: var(--xg-wash); border-radius: 12px; padding: 0.625rem 1rem; }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; color: #000; font-size: 11px; }
+  .xg-surface, .xg-tablewrap { box-shadow: none; }
 }
