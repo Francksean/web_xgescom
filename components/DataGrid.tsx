@@ -8,13 +8,17 @@ import { LookupField, type LookupItem } from "./LookupField";
 export interface Col<T> {
   key: keyof T & string;
   header: string;
-  kind: "text" | "number" | "lookup" | "readonly" | "select";
+  kind: "text" | "number" | "lookup" | "readonly" | "select" | "custom";
   items?: LookupItem[];
+  /** Lookup : pas de message « Code inconnu » pendant la saisie. */
+  silent?: boolean;
   width?: string;
   align?: "right";
   /** Cellule éditable pour cette ligne ? (défaut : oui sauf kind readonly) */
   editable?: (row: T) => boolean;
   format?: (v: T[keyof T], row: T) => string;
+  /** Cellule sur mesure (kind "custom") : `update` applique un correctif à la ligne. */
+  render?: (row: T, update: (patch: Partial<T>) => void) => React.ReactNode;
 }
 
 interface Props<T> {
@@ -45,7 +49,7 @@ export function DataGrid<T extends object>({ rows, cols, onChange, newRow, onCel
   const root = useRef<HTMLDivElement>(null);
 
   const focus = (r: number, c: number) => {
-    const el = root.current?.querySelector<HTMLElement>(`[data-cell="${r}-${c}"] input, [data-cell="${r}-${c}"] select`);
+    const el = root.current?.querySelector<HTMLElement>(`[data-cell="${r}-${c}"] input, [data-cell="${r}-${c}"] select, [data-cell="${r}-${c}"] button[data-focus]`);
     if (el) { el.focus(); if (el instanceof HTMLInputElement) el.select(); return true; }
     return false;
   };
@@ -58,6 +62,13 @@ export function DataGrid<T extends object>({ rows, cols, onChange, newRow, onCel
     });
     onChange(next);
   };
+
+  const patchRow = (ri: number, key: keyof T & string, patch: Partial<T>) =>
+    onChange(rows.map((r, i) => {
+      if (i !== ri) return r;
+      const updated = { ...r, ...patch };
+      return onCellChange ? onCellChange(updated, key, ri) : updated;
+    }));
 
   const moveNext = (ri: number, ci: number) => {
     for (let c = ci + 1; c < cols.length; c++) if (editableCell(cols[c], rows[ri]) && focus(ri, c)) return;
@@ -98,8 +109,9 @@ export function DataGrid<T extends object>({ rows, cols, onChange, newRow, onCel
                 return (
                   <TableCell key={c.key} data-cell={`${ri}-${ci}`} style={{ width: c.width, justifyContent: c.align === "right" ? "flex-end" : undefined }} onKeyDown={(e) => onKey(e, ri, ci)}>
                     {!edit ? <span style={{ padding: "0 4px" }}>{shown}</span>
+                      : c.kind === "custom" ? c.render?.(row, (patch) => patchRow(ri, c.key, patch))
                       : c.kind === "lookup" ? (
-                        <LookupField compact value={String(v ?? "")} items={c.items ?? []} onChange={(x) => setCell(ri, c.key, x)} />
+                        <LookupField compact silent={c.silent} value={String(v ?? "")} items={c.items ?? []} onChange={(x) => setCell(ri, c.key, x)} />
                       ) : c.kind === "select" ? (
                         <Select appearance="underline" value={String(v ?? "")} onChange={(_, d) => setCell(ri, c.key, d.value)} aria-label={c.header}>
                           {(c.items ?? []).map((i) => <option key={i.code} value={i.code}>{i.label}</option>)}

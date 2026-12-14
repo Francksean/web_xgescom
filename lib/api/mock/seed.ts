@@ -14,7 +14,8 @@ const art = (
   code: string, designation: string, famille: string, prixRevient: number,
   extra: Partial<Article> = {},
 ): Article => ({
-  code, designation, famille, prixRevient, unite: "U", tenuEnStock: true,
+  code, designation, famille, prixRevient, unite: "PCS", tenuEnStock: true,
+  reference: `REF-${code}`, tarifPublic: Math.round(prixRevient * 1.3),
   fournisseur: "F01", rayon: "R1", emplacement: "E1", nature: "ART", ...extra,
 });
 
@@ -33,11 +34,11 @@ export const REFERENTIELS: Referentiels = {
   familles: [{ code: "BOI", libelle: "Boissons" }, { code: "ALI", libelle: "Alimentaire" }, { code: "HYG", libelle: "Hygiène" }],
   fournisseurs: [{ code: "F01", libelle: "Distrib Ivoire" }, { code: "F02", libelle: "SOCOPRIM" }],
   articles: [
-    art("A001", "Eau minérale 1,5 L", "BOI", 250),
-    art("A002", "Jus d'orange 1 L", "BOI", 800),
-    art("A003", "Riz parfumé 5 kg", "ALI", 3200, { fournisseur: "F02" }),
-    art("A004", "Huile végétale 5 L", "ALI", 6500, { fournisseur: "F02" }),
-    art("A005", "Savon de Marseille", "HYG", 450),
+    art("A001", "Eau minérale 1,5 L", "BOI", 250, { poidsBrut: 1.55, poidsNet: 1.5, volume: 1.6 }),
+    art("A002", "Jus d'orange 1 L", "BOI", 800, { poidsBrut: 1.08, poidsNet: 1, volume: 1.1 }),
+    art("A003", "Riz parfumé 5 kg", "ALI", 3200, { fournisseur: "F02", poidsBrut: 5.1, poidsNet: 5, volume: 6.5 }),
+    art("A004", "Huile végétale 5 L", "ALI", 6500, { fournisseur: "F02", poidsBrut: 4.9, poidsNet: 4.6, volume: 5.4 }),
+    art("A005", "Savon de Marseille", "HYG", 450, { poidsBrut: 0.32, poidsNet: 0.3, volume: 0.35 }),
     art("A006", "Article divers", "HYG", 0, { divers: true }),
     art("S001", "Prestation livraison", "HYG", 0, { tenuEnStock: false }),
   ],

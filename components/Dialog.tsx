@@ -19,6 +19,8 @@ interface Props {
 export function Dialog({ open, onClose, title, children, wide }: Props) {
   const s = useStyles();
   return (
+    // Les évènements React traversent les portails : on empêche Entrée/flèches d'atteindre la grille sous-jacente.
+    <span onKeyDown={(e) => e.stopPropagation()}>
     <FDialog open={open} onOpenChange={(_, d) => { if (!d.open) onClose(); }} modalType="modal">
       <DialogSurface className={s.surface} style={{ maxWidth: wide ? "48rem" : "32rem", width: "95vw" }}>
         <div style={{ height: 4, background: "var(--xg-vivid)" }} aria-hidden />
@@ -28,5 +30,6 @@ export function Dialog({ open, onClose, title, children, wide }: Props) {
         </DialogBody>
       </DialogSurface>
     </FDialog>
+    </span>
   );
 }

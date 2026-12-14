@@ -41,7 +41,7 @@ export function BordereauImpression({ id }: { id: string }) {
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1">
           <div><dt className="inline text-muted">Établissement : </dt><dd className="inline">{x.etablissement}</dd></div>
           <div><dt className="inline text-muted">Date : </dt><dd className="inline">{x.date}</dd></div>
-          <div><dt className="inline text-muted">Dépôt : </dt><dd className="inline">{x.depot} {lib(x.depot) && `— ${lib(x.depot)}`}</dd></div>
+          <div><dt className="inline text-muted">Code dépôt : </dt><dd className="inline">{x.depot} {lib(x.depot) && `— ${lib(x.depot)}`}</dd></div>
           {x.depotDest && <div><dt className="inline text-muted">Dépôt destinataire : </dt><dd className="inline">{x.depotDest} {lib(x.depotDest) && `— ${lib(x.depotDest)}`}</dd></div>}
           {x.numeroMarche && <div><dt className="inline text-muted">Marché : </dt><dd className="inline">{x.numeroMarche}</dd></div>}
           {x.numDoc && <div><dt className="inline text-muted">N° document : </dt><dd className="inline">{x.numDoc}</dd></div>}
@@ -49,7 +49,7 @@ export function BordereauImpression({ id }: { id: string }) {
         </dl>
         <Table aria-label="Lignes du bordereau" size="small">
           <TableHeader><TableRow>
-            {["Article", "Désignation", "Dépôt", "État"].map((h) => <TableHeaderCell key={h}>{h}</TableHeaderCell>)}
+            {["Article", "Désignation", "Code dépôt", "Stat."].map((h) => <TableHeaderCell key={h}>{h}</TableHeaderCell>)}
             <TableHeaderCell style={{ justifyContent: "flex-end" }}>Qté</TableHeaderCell><TableHeaderCell>Unité</TableHeaderCell>
             <TableHeaderCell style={{ justifyContent: "flex-end" }}>PU</TableHeaderCell><TableHeaderCell style={{ justifyContent: "flex-end" }}>Montant</TableHeaderCell>
           </TableRow></TableHeader>

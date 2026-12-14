@@ -228,7 +228,7 @@ function RowForm({ cfg, initial, creation, lookups, busy, onSubmit, onCancel }: 
           return (
             <Field key={f.key} label={f.label} required={f.required}>
               <Input type={f.kind === "number" ? "number" : "text"} disabled={f.key === "code" && !creation} autoFocus={f.key === "code" && creation}
-                value={f.kind === "number" ? (Number.isNaN(row[f.key]) ? "" : String(row[f.key])) : String(row[f.key] ?? "")}
+                value={f.kind === "number" ? (typeof row[f.key] === "number" && !Number.isNaN(row[f.key]) ? String(row[f.key]) : "") : String(row[f.key] ?? "")}
                 onChange={(_, d) => set(f.key, f.kind === "number" ? (d.value === "" ? NaN : Number(d.value)) : f.key === "code" ? d.value.toUpperCase() : d.value)} />
             </Field>
           );

@@ -18,15 +18,17 @@ interface Props {
   /** Mode compact (cellule de grille) : sans libellé ni étiquette. */
   compact?: boolean;
   id?: string;
+  /** N'affiche pas « Code inconnu » pendant la saisie (contrôle différé à la soumission). */
+  silent?: boolean;
 }
 
 /** Équivalent web de la liste de valeurs F9 : saisie directe du code, ou recherche dans un dialogue. */
-export function LookupField({ value, onChange, items, label, placeholder, disabled, required, compact, id }: Props) {
+export function LookupField({ value, onChange, items, label, placeholder, disabled, required, compact, id, silent }: Props) {
   const auto = useId("lookup");
   const inputId = id ?? auto;
   const [open, setOpen] = useState(false);
   const courant = items.find((i) => i.code === value);
-  const inconnu = value !== "" && !courant;
+  const inconnu = !silent && value !== "" && !courant;
 
   const input = (
     <Input

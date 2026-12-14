@@ -7,7 +7,7 @@ import { api, type BordereauDraft } from "@/lib/api";
 import { useReferentiel, useStock } from "@/lib/hooks";
 import { useAuth } from "@/lib/auth/context";
 import { useHotkeys } from "@/lib/useHotkeys";
-import { appliquerBordereau, bordereauModifiable, controleStock, sumEtats, totalBordereau } from "@/domain/rules";
+import { appliquerBordereau, bordereauModifiable, controleStock, quantiteBase, totalBordereau } from "@/domain/rules";
 import { ligneVide, recalculer, validerEntete, validerLignes, type Ligne } from "@/domain/bordereau-form";
 import { ETATS, ETAT_LABEL, type Article, type Depot, type EtatBordereau, type StockLigne, type TypeBordereau } from "@/domain/types";
 import { Button, Field, Input, MessageBar, MessageBarBody, MessageBarTitle, Select, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
@@ -19,6 +19,9 @@ import { LookupField } from "./LookupField";
 import { StatusBadge } from "./StatusBadge";
 import { Stepper, type Step } from "./Stepper";
 import { useToast } from "./Toast";
+import { ArticleCell } from "./bordereau/ArticleCell";
+import { UniteCell } from "./bordereau/UniteCell";
+import { InfosArticle } from "./bordereau/InfosArticle";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 const aujourdhui = () => new Date().toISOString().slice(0, 10);
@@ -34,9 +37,14 @@ export function BordereauScreen({ id, from, type }: { id?: string; from?: string
   const stock = useStock();
   const { user } = useAuth();
 
+  // Incrémenté seulement après un enregistrement ou un abandon : un simple rechargement des données
+  // ne doit jamais recréer le formulaire (sinon la saisie en cours et l'étape sont perdues).
+  const [version, setVersion] = useState(0);
   const src = useQuery({
     queryKey: ["bordereau-src", id ?? from ?? "new", type ?? ""],
     gcTime: 0,
+    staleTime: Infinity,
+    refetchOnReconnect: false,
     queryFn: async (): Promise<Source> => {
       if (id) { const b = await api.bordereaux.get(id); const { id: i, numero, etatBordereau, ...rest } = b; return { id: i, numero, etatBordereau, draft: rest }; }
       if (from) return { draft: type ? await api.bordereaux.transformer(from, type) : await api.bordereaux.dupliquer(from) };
@@ -50,7 +58,7 @@ export function BordereauScreen({ id, from, type }: { id?: string; from?: string
 
   return (
     <Editor
-      key={`${id ?? from ?? "new"}-${src.dataUpdatedAt}`} source={src.data} stock={stock.data}
+      key={`${id ?? from ?? "new"}-${type ?? ""}-${version}`} onReset={() => setVersion((v) => v + 1)} source={src.data} stock={stock.data}
       articles={refs.articles.data!} depots={refs.depots.data!} types={refs.types.data!}
       etabs={refs.etabs.data!.map((e) => ({ code: e.code, label: e.libelle }))}
       fournisseurs={refs.fournisseurs.data!.map((f) => ({ code: f.code, label: f.libelle }))}
@@ -59,11 +67,11 @@ export function BordereauScreen({ id, from, type }: { id?: string; from?: string
 }
 
 interface EditorProps {
-  source: Source; stock: StockLigne[]; articles: Article[]; depots: Depot[]; types: TypeBordereau[];
+  onReset(): void; source: Source; stock: StockLigne[]; articles: Article[]; depots: Depot[]; types: TypeBordereau[];
   etabs: { code: string; label: string }[]; fournisseurs: { code: string; label: string }[];
 }
 
-function Editor({ source, stock, articles, depots, types, etabs, fournisseurs }: EditorProps) {
+function Editor({ onReset, source, stock, articles, depots, types, etabs, fournisseurs }: EditorProps) {
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
@@ -78,10 +86,10 @@ function Editor({ source, stock, articles, depots, types, etabs, fournisseurs }:
   const [lignes, setLignes] = useState<Ligne[]>(() =>
     draft.lignes.map((l) => recalculer({ ...l, montant: 0 }, typeDe(draft.type), art(l.article))));
   const [sel, setSel] = useState(0);
-  const [erreurs, setErreurs] = useState<string[]>([]);
+  const [soumis, setSoumis] = useState(false);
+  const [refus, setRefus] = useState("");
   const [cible, setCible] = useState("");
   const [step, setStep] = useState(0);
-  const [reached, setReached] = useState(0);
 
   const type = typeDe(h.type);
   const lecture = !editing;
@@ -121,18 +129,22 @@ function Editor({ source, stock, articles, depots, types, etabs, fournisseurs }:
     onSuccess: async (b) => {
       await Promise.all([qc.invalidateQueries({ queryKey: ["stock"] }), qc.invalidateQueries({ queryKey: ["bordereaux"] }), qc.invalidateQueries({ queryKey: ["bordereau-src"] })]);
       toast.ok(`Bordereau n° ${b.numero} enregistré.`);
-      router.push(confirm("Imprimer le bordereau ?") ? `/stock/bordereaux/${b.id}/imprimer` : `/stock/bordereaux/${b.id}`);
+      const imprimer = confirm("Imprimer le bordereau ?");
+      onReset();
+      router.push(imprimer ? `/stock/bordereaux/${b.id}/imprimer` : `/stock/bordereaux/${b.id}`);
     },
-    onError: (e) => setErreurs([e instanceof Error ? e.message : "Échec de l'enregistrement."]),
+    onError: (e) => setRefus(e instanceof Error ? e.message : "Échec de l'enregistrement."),
   });
 
   const erreursEntete = () => validerEntete(h, type, lignes);
   const erreursLignes = () => [...validerLignes(type, lignes, articles), ...Object.values(rowErrors).map((m) => `Stock insuffisant — ${m}`)];
+  // Aucun message avant la soumission ; ensuite ils se mettent à jour au fil des corrections.
+  const erreurs = [...(soumis ? [...erreursEntete(), ...erreursLignes()] : []), ...(refus ? [refus] : [])];
 
   const enregistrer = () => {
     if (lecture || save.isPending) return;
     const e0 = erreursEntete(), e1 = erreursLignes();
-    setErreurs([...e0, ...e1]);
+    setSoumis(true); setRefus("");
     if (e0.length) { setStep(0); return; }
     if (e1.length) { setStep(1); return; }
     save.mutate({
@@ -140,17 +152,10 @@ function Editor({ source, stock, articles, depots, types, etabs, fournisseurs }:
       depotDest: type?.depotDestinataire ? h.depotDest : undefined,
       numeroMarche: type?.numeroMarche ? h.numeroMarche : undefined,
       numDoc: h.numDoc || undefined, commentaire: h.commentaire || undefined, fournisseur: h.fournisseur || undefined,
-      lignes: lignes.filter((l) => l.article).map((l) => ({ article: l.article, designation: l.designation, depot: l.depot, etat: l.etat, quantite: l.quantite, unite: l.unite, pu: l.pu })),
+      lignes: lignes.filter((l) => l.article).map((l) => ({ article: l.article, designation: l.designation, depot: l.depot, etat: l.etat, quantite: l.quantite, unite: l.unite, coef: l.coef, pu: l.pu })),
     });
   };
 
-  /** Passe à l'étape suivante seulement si l'étape courante est valide. */
-  const suivant = () => {
-    const errs = step === 0 ? erreursEntete() : erreursLignes();
-    setErreurs(errs);
-    if (errs.length) return;
-    setStep(step + 1); setReached((r) => Math.max(r, step + 1));
-  };
   useHotkeys({ onSave: editing ? enregistrer : undefined });
 
   const act = useMutation({
@@ -158,26 +163,31 @@ function Editor({ source, stock, articles, depots, types, etabs, fournisseurs }:
     onSuccess: async (_b, a) => {
       await Promise.all([qc.invalidateQueries({ queryKey: ["stock"] }), qc.invalidateQueries({ queryKey: ["bordereaux"] })]);
       toast.ok(a === "annuler" ? "Bordereau annulé." : "Bordereau clôturé.");
-      qc.removeQueries({ queryKey: ["bordereau-src"] }); router.push("/stock/bordereaux");
+      await qc.invalidateQueries({ queryKey: ["bordereau-src"] }); onReset(); router.push("/stock/bordereaux");
     },
     onError: (e) => toast.erreur(e instanceof Error ? e.message : "Opération impossible."),
   });
 
-  const articleItems = articles.filter((a) => a.tenuEnStock).map((a) => ({ code: a.code, label: a.designation }));
+  const enStock = articles.filter((a) => a.tenuEnStock);
   const cols: Col<Ligne>[] = [
-    { key: "article", header: "Code article", kind: "lookup", items: articleItems, width: "11rem" },
+    { key: "article", header: "Code article", kind: "custom", width: "11rem",
+      render: (r, update) => <ArticleCell value={r.article} onChange={(article) => update({ article })} articles={enStock} stock={base} depots={depots} etablissement={h.etablissement} /> },
     { key: "designation", header: "Désignation", kind: "text", editable: (r) => !!art(r.article)?.divers },
-    { key: "depot", header: "Dépôt", kind: "lookup", items: depotsEtab, width: "9rem" },
-    { key: "etat", header: "État", kind: "select", items: ETATS.map((e) => ({ code: e, label: ETAT_LABEL[e] })), width: "7rem" },
-    { key: "quantite", header: "Quantité", kind: "number", width: "7rem", align: "right" },
-    { key: "unite", header: "Unité", kind: "readonly", width: "5rem" },
-    { key: "pu", header: "PU", kind: "number", width: "8rem", align: "right", editable: () => !!type?.puEditable, format: (v) => fmt(Number(v) || 0) },
+    { key: "depot", header: "Code dépôt", kind: "lookup", items: depotsEtab, width: "8rem", silent: !soumis },
+    { key: "etat", header: "Stat.", kind: "select", items: ETATS.map((e) => ({ code: e, label: ETAT_LABEL[e] })), width: "6.5rem" },
+    { key: "quantite", header: "Quantité", kind: "number", width: "6rem", align: "right" },
+    { key: "unite", header: "Unité", kind: "custom", width: "5rem",
+      // Le PU est exprimé par unité saisie : on le convertit avec le coefficient.
+      render: (r, update) => <UniteCell value={r.unite} onChoose={(unite, coef) => update({ unite, coef, pu: (r.pu / (r.coef ?? 1)) * coef })} /> },
+    { key: "pu", header: "PU", kind: "number", width: "7rem", align: "right", editable: () => !!type?.puEditable, format: (v) => fmt(Number(v) || 0) },
     { key: "montant", header: "Montant", kind: "readonly", width: "8rem", align: "right", format: (v) => fmt(Number(v) || 0) },
   ];
 
   const total = totalBordereau({ lignes });
+  const remplies = lignes.filter((l) => l.article);
+  const pieces = remplies.reduce((n, l) => n + (Number.isFinite(l.quantite) ? quantiteBase(l) : 0), 0);
   const actions: Action[] = editing
-    ? [{ label: "Abandonner la saisie", onClick: () => (id ? setEditing(false) : router.push("/stock/bordereaux")) }]
+    ? [{ label: "Abandonner la saisie", onClick: () => (id ? onReset() : router.push("/stock/bordereaux")) }]
     : [
         { label: "Modifier", onClick: () => setEditing(true), hidden: !modifiable },
         { label: "Dupliquer", onClick: () => router.push(`/stock/bordereaux/nouveau?from=${id}`) },
@@ -187,22 +197,22 @@ function Editor({ source, stock, articles, depots, types, etabs, fournisseurs }:
       ];
 
   const steps: Step[] = [
-    { id: "infos", label: "Informations", hint: "Type, dépôt, date", error: step !== 0 && erreurs.length > 0 && erreursEntete().length > 0 },
-    { id: "lignes", label: "Lignes", hint: `${lignes.filter((l) => l.article).length} article(s)`, error: step === 2 && erreurs.length > 0 && erreursLignes().length > 0 },
+    { id: "infos", label: "Informations", hint: "Type, dépôt, date", error: soumis && erreursEntete().length > 0 },
+    { id: "lignes", label: "Lignes", hint: `${lignes.filter((l) => l.article).length} article(s)`, error: soumis && erreursLignes().length > 0 },
     { id: "verif", label: "Vérification", hint: "Relire et enregistrer" },
   ];
   const showEntete = lecture || step === 0;
   const showLignes = lecture || step === 1;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         title={id ? `Bordereau n° ${numero}` : "Nouveau bordereau"} badge={etatBordereau && <StatusBadge statut={etatBordereau} />}
-        subtitle={editing ? "Renseignez les informations, saisissez les lignes, puis vérifiez avant d'enregistrer." : undefined}
+        subtitle={editing ? "Les champs obligatoires sont contrôlés à l'enregistrement." : undefined}
         actions={<ActionBar actions={actions} />}
       />
 
-      {editing && <Stepper steps={steps} current={step} reached={reached} onSelect={(i) => { setErreurs([]); setStep(i); }} />}
+      {editing && <Stepper steps={steps} current={step} reached={step} libre onSelect={setStep} />}
 
       {id && lecture && (
         <div className="no-print flex items-end gap-2">
@@ -212,14 +222,14 @@ function Editor({ source, stock, articles, depots, types, etabs, fournisseurs }:
               {types.filter((t) => t.code !== h.type).map((t) => <option key={t.code} value={t.code}>{t.code} : {t.libelle}</option>)}
             </Select>
           </Field>
-          <Button appearance="outline" shape="circular" disabled={!cible} onClick={() => router.push(`/stock/bordereaux/nouveau?from=${id}&type=${cible}`)}>Transformer</Button>
+          <Button appearance="outline" disabled={!cible} onClick={() => router.push(`/stock/bordereaux/nouveau?from=${id}&type=${cible}`)}>Transformer</Button>
         </div>
       )}
 
       {erreurs.length > 0 && (
         <MessageBar intent="error" role="alert" layout="multiline">
           <MessageBarBody>
-            <MessageBarTitle>À corriger avant de continuer</MessageBarTitle>
+            <MessageBarTitle>À corriger avant d'enregistrer</MessageBarTitle>
             <ul className="list-disc pl-5">{erreurs.map((e) => <li key={e}>{e}</li>)}</ul>
           </MessageBarBody>
         </MessageBar>
@@ -227,20 +237,23 @@ function Editor({ source, stock, articles, depots, types, etabs, fournisseurs }:
 
       {showEntete && (
         <Surface>
-          <fieldset disabled={lecture || save.isPending} className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">
+          <fieldset disabled={lecture || save.isPending} className="grid gap-x-4 gap-y-2 p-3 sm:grid-cols-2 lg:grid-cols-4">
             <legend className="sr-only">Informations du bordereau</legend>
-            <LookupField label="Type de bordereau" required value={h.type} onChange={onType} items={types.map((t) => ({ code: t.code, label: t.libelle }))} disabled={!!id} />
-            <LookupField label="Établissement" required value={h.etablissement} onChange={(v) => set("etablissement", v)} items={etabs} disabled={!!id} />
-            <LookupField label="Dépôt" required value={h.depot} onChange={onDepot} items={depotsEtab} />
+            <Field label="Numéro de bordereau">
+              <Input readOnly value={numero ? String(numero) : ""} placeholder="Attribué à l'enregistrement" />
+            </Field>
+            <LookupField silent={!soumis} label="Type de bordereau" required value={h.type} onChange={onType} items={types.map((t) => ({ code: t.code, label: t.libelle }))} disabled={!!id} />
+            <LookupField silent={!soumis} label="Établissement" required value={h.etablissement} onChange={(v) => set("etablissement", v)} items={etabs} disabled={!!id} />
+            <LookupField silent={!soumis} label="Code dépôt" required value={h.depot} onChange={onDepot} items={depotsEtab} />
             <Field label="Date du bordereau" required>
               <Input type="date" value={h.date} onChange={(_, d) => set("date", d.value)} />
             </Field>
-            {type?.depotDestinataire && <LookupField label="Dépôt destinataire" required value={h.depotDest} onChange={(v) => set("depotDest", v)} items={depotsEtab} />}
+            {type?.depotDestinataire && <LookupField silent={!soumis} label="Dépôt destinataire" required value={h.depotDest} onChange={(v) => set("depotDest", v)} items={depotsEtab} />}
             {type?.numeroMarche && (
               <Field label="N° de marché" required><Input value={h.numeroMarche} onChange={(_, d) => set("numeroMarche", d.value)} /></Field>
             )}
             <Field label="N° document"><Input value={h.numDoc} onChange={(_, d) => set("numDoc", d.value)} placeholder="Ex. n° du bon de livraison" /></Field>
-            {type?.puEditable && <LookupField label="Fournisseur" value={h.fournisseur} onChange={(v) => set("fournisseur", v)} items={fournisseurs} />}
+            {type?.puEditable && <LookupField silent={!soumis} label="Fournisseur" value={h.fournisseur} onChange={(v) => set("fournisseur", v)} items={fournisseurs} />}
             <Field label={`Commentaire (${h.commentaire.length}/30)`} className="sm:col-span-2">
               <Input maxLength={30} value={h.commentaire} onChange={(_, d) => set("commentaire", d.value)} />
             </Field>
@@ -252,28 +265,33 @@ function Editor({ source, stock, articles, depots, types, etabs, fournisseurs }:
         <>
           <DataGrid
             ariaLabel="Lignes du bordereau" rows={lignes} cols={cols} disabled={lecture || save.isPending}
-            onChange={setLignes} newRow={() => ligneVide(h.depot)} onRowFocus={setSel} rowErrors={rowErrors}
+            onChange={setLignes} newRow={() => ligneVide(h.depot)} onRowFocus={setSel} rowErrors={soumis ? rowErrors : undefined}
             onCellChange={(row, key) => {
               const a = art(row.article);
-              if (key === "article") return recalculer(a ? row : { ...row, designation: "", unite: "" }, type, a, true);
+              if (key === "article") return recalculer(a ? row : { ...row, designation: "", unite: "", coef: 1 }, type, a, true);
               return recalculer(row, type, a);
             }}
           />
-          {Object.entries(rowErrors).length > 0 && (
-            <ul className="text-sm text-danger" aria-live="polite">{Object.entries(rowErrors).map(([i, m]) => <li key={i}>Ligne {Number(i) + 1} — stock insuffisant : {m}</li>)}</ul>
+          {soumis && Object.entries(rowErrors).length > 0 && (
+            <ul className="text-danger" aria-live="polite">{Object.entries(rowErrors).map(([i, m]) => <li key={i}>Ligne {Number(i) + 1} — stock insuffisant : {m}</li>)}</ul>
           )}
-          <div className="xg-total flex justify-end text-base"><span className="mr-2 text-muted">Total</span><strong>{fmt(total)}</strong></div>
-          <InfosArticle ligne={lignes[sel]} base={base} depots={depots} etablissement={h.etablissement} />
+          <div className="xg-total" role="status">
+            <span>Lignes <strong>{remplies.length}</strong></span>
+            <span>Quantité totale <strong>{fmt(pieces)}</strong> pièce(s)</span>
+            <span>Article sélectionné <strong>{lignes[sel]?.article || "—"}</strong></span>
+            <span className="ml-auto">Prix total <strong>{fmt(total)}</strong></span>
+          </div>
+          <InfosArticle ligne={lignes[sel]} lignes={lignes} article={art(lignes[sel]?.article ?? "")} type={type} base={base} depots={depots} etablissement={h.etablissement} />
         </>
       )}
 
       {editing && step === 2 && (
         <Surface>
-          <div className="space-y-4 p-5" role="region" aria-label="Récapitulatif">
-            <h2 className="text-base font-semibold">Vérifiez avant d&apos;enregistrer</h2>
+          <div className="space-y-3 p-3" role="region" aria-label="Récapitulatif">
+            <h2 className="font-semibold">Vérifiez avant d&apos;enregistrer</h2>
             <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 xl:grid-cols-4">
               {[
-                ["Type", type ? `${type.code} : ${type.libelle}` : ""], ["Établissement", h.etablissement], ["Dépôt", h.depot],
+                ["Type", type ? `${type.code} : ${type.libelle}` : ""], ["Établissement", h.etablissement], ["Code dépôt", h.depot],
                 ["Date", h.date], ["Dépôt destinataire", type?.depotDestinataire ? h.depotDest : ""], ["N° de marché", type?.numeroMarche ? h.numeroMarche : ""],
                 ["N° document", h.numDoc], ["Commentaire", h.commentaire],
               ].filter(([, v]) => v).map(([k, v]) => (<div key={k}><dt className="text-xs text-muted">{k}</dt><dd className="font-medium">{v}</dd></div>))}
@@ -281,61 +299,30 @@ function Editor({ source, stock, articles, depots, types, etabs, fournisseurs }:
             <div className="xg-tablewrap">
               <Table size="small" aria-label="Lignes à enregistrer">
                 <TableHeader><TableRow>
-                  {["Article", "Désignation", "Dépôt", "État"].map((x) => <TableHeaderCell key={x}>{x}</TableHeaderCell>)}
-                  {["Qté", "PU", "Montant"].map((x) => <TableHeaderCell key={x} style={{ justifyContent: "flex-end" }}>{x}</TableHeaderCell>)}
+                  {["Article", "Désignation", "Code dépôt", "Stat."].map((x) => <TableHeaderCell key={x}>{x}</TableHeaderCell>)}
+                  {["Qté", "Unité", "PU", "Montant"].map((x) => <TableHeaderCell key={x} style={{ justifyContent: "flex-end" }}>{x}</TableHeaderCell>)}
                 </TableRow></TableHeader>
                 <TableBody>
                   {lignes.filter((l) => l.article).map((l, i) => (
                     <TableRow key={i}><TableCell>{l.article}</TableCell><TableCell>{l.designation}</TableCell><TableCell>{l.depot}</TableCell><TableCell>{ETAT_LABEL[l.etat]}</TableCell>
-                      <TableCell style={{ justifyContent: "flex-end" }}>{fmt(l.quantite)}</TableCell><TableCell style={{ justifyContent: "flex-end" }}>{fmt(l.pu)}</TableCell><TableCell style={{ justifyContent: "flex-end" }}>{fmt(l.montant)}</TableCell></TableRow>
+                      <TableCell style={{ justifyContent: "flex-end" }}>{fmt(l.quantite)}</TableCell><TableCell style={{ justifyContent: "flex-end" }}>{l.unite}</TableCell><TableCell style={{ justifyContent: "flex-end" }}>{fmt(l.pu)}</TableCell><TableCell style={{ justifyContent: "flex-end" }}>{fmt(l.montant)}</TableCell></TableRow>
                   ))}
                 </TableBody>
               </Table>
             </div>
-            <div className="xg-total flex justify-end text-base"><span className="mr-2 text-muted">Total</span><strong>{fmt(total)}</strong></div>
+            <div className="xg-total"><span className="ml-auto">Prix total <strong>{fmt(total)}</strong></span></div>
           </div>
         </Surface>
       )}
 
       {editing && (
-        <div className="no-print flex items-center justify-between border-t border-line pt-4">
-          <Button appearance="outline" shape="circular" icon={<ArrowLeft20Regular />} disabled={step === 0} onClick={() => { setErreurs([]); setStep(step - 1); }}>Précédent</Button>
+        <div className="no-print flex items-center justify-between border-t border-line pt-3">
+          <Button appearance="outline" icon={<ArrowLeft20Regular />} disabled={step === 0} onClick={() => setStep(step - 1)}>Précédent</Button>
           {step < 2
-            ? <PrimaryButton icon={<ArrowRight20Regular />} iconPosition="after" onClick={suivant}>Suivant</PrimaryButton>
+            ? <PrimaryButton icon={<ArrowRight20Regular />} iconPosition="after" onClick={() => setStep(step + 1)}>Suivant</PrimaryButton>
             : <PrimaryButton icon={<Checkmark20Regular />} onClick={enregistrer} disabled={save.isPending}>{save.isPending ? "Enregistrement en cours" : "Enregistrer (F10)"}</PrimaryButton>}
         </div>
       )}
     </div>
-  );
-}
-
-/** Volet « Infos complémentaires sur l'article sélectionné ». */
-function InfosArticle({ ligne, base, depots, etablissement }: { ligne?: Ligne; base: StockLigne[]; depots: Depot[]; etablissement: string }) {
-  if (!ligne?.article) return <p className="text-sm text-muted">Sélectionnez une ligne pour voir le stock de l&apos;article.</p>;
-  const s = base.find((x) => x.depot === ligne.depot && x.article === ligne.article);
-  const dispo = s ? s.parEtat.STOCK - s.reserve : 0;
-  const dep = depots.filter((d) => d.etablissement === etablissement);
-  return (
-    <Surface>
-      <div className="p-5" role="region" aria-label="Informations complémentaires sur l'article">
-        <h2 className="mb-3 font-semibold">Article {ligne.article}, stock du dépôt {ligne.depot}</h2>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-6">
-          {ETATS.map((e) => (<div key={e}><dt className="text-xs text-muted">{ETAT_LABEL[e]}</dt><dd className="font-medium">{fmt(s?.parEtat[e] ?? 0)}</dd></div>))}
-          <div><dt className="text-xs text-muted">Réserve</dt><dd className="font-medium">{fmt(s?.reserve ?? 0)}</dd></div>
-          <div><dt className="text-xs text-muted">Disponible</dt><dd className="font-semibold text-accent">{fmt(dispo)}</dd></div>
-        </dl>
-        <div className="xg-tablewrap mt-4">
-          <Table size="small" aria-label="Stock par dépôt">
-            <TableHeader><TableRow><TableHeaderCell>Dépôt de l&apos;établissement</TableHeaderCell><TableHeaderCell style={{ justifyContent: "flex-end" }}>Stock</TableHeaderCell><TableHeaderCell style={{ justifyContent: "flex-end" }}>Réserve</TableHeaderCell></TableRow></TableHeader>
-            <TableBody>
-              {dep.map((d) => {
-                const r = base.find((x) => x.depot === d.code && x.article === ligne.article);
-                return <TableRow key={d.code}><TableCell>{d.code} : {d.libelle}</TableCell><TableCell style={{ justifyContent: "flex-end" }}>{fmt(r ? sumEtats(r.parEtat) : 0)}</TableCell><TableCell style={{ justifyContent: "flex-end" }}>{fmt(r?.reserve ?? 0)}</TableCell></TableRow>;
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-    </Surface>
   );
 }

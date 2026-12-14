@@ -9,13 +9,15 @@ import {
 
 /**
  * Thème Fluent 2 clair. Le bleu historique #0f6cbd est la couleur de marque (ramp 80) du thème officiel.
- * Les dégradés Copilot sont ajoutés par-dessus via les variables --xg-* de globals.css.
+ * Angles quasi droits ; la hauteur compacte des contrôles est définie dans globals.css.
  */
 const theme: Theme = {
   ...webLightTheme,
-  borderRadiusMedium: "8px",
-  borderRadiusLarge: "12px",
-  borderRadiusXLarge: "16px",
+  borderRadiusMedium: "2px",
+  borderRadiusLarge: "3px",
+  borderRadiusXLarge: "4px",
+  fontSizeBase300: "13px",
+  lineHeightBase300: "18px",
   fontFamilyBase: `"Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", var(--font-geist-sans), system-ui, sans-serif`,
 };
 

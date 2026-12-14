@@ -24,7 +24,7 @@ export function useInventaires() {
 }
 
 export function useInventaire(numero?: number) {
-  return useQuery({ queryKey: ["inventaire", numero], queryFn: () => api.inventaires.get(numero!), enabled: numero != null, gcTime: 0 });
+  return useQuery({ queryKey: ["inventaire", numero], queryFn: () => api.inventaires.get(numero!), enabled: numero != null, gcTime: 0, staleTime: Infinity });
 }
 
 /** À appeler après toute mutation d'inventaire : listes, détail et stock. */

@@ -52,23 +52,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-1">
-      <aside className="no-print w-64 shrink-0 border-r border-line bg-surface-alt p-3">
-        <Link href="/" className="mb-5 flex items-center gap-2.5 px-2 py-1 text-base font-semibold">
+      <aside className="no-print w-56 shrink-0 border-r border-line bg-surface-alt p-2">
+        <Link href="/" className="mb-2 flex items-center gap-2.5 px-2 py-1 text-base font-semibold">
           <span className="brand-mark" aria-hidden>X</span>XGescom
         </Link>
         <Suspense fallback={null}><SideNav /></Suspense>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print relative flex items-center justify-between border-b border-line bg-white px-6 py-2.5">
+        <header className="no-print relative flex items-center justify-between border-b border-line bg-white px-4 py-1">
           <span className="absolute inset-x-0 top-0 h-[3px]" style={{ background: "var(--xg-vivid)" }} aria-hidden />
-          <span className="rounded-full bg-tint px-3 py-1 text-xs font-semibold text-accent">Établissement {user.etablissement}</span>
+          <span className="bg-tint px-2 py-0.5 text-xs font-semibold text-accent">Établissement {user.etablissement}</span>
           <div className="flex items-center gap-3">
             <span className="avatar" aria-hidden>{user.nom.split(" ").map((p) => p[0]).slice(0, 2).join("")}</span>
-            <span className="leading-tight">{user.nom}<span className="block text-xs text-muted">{user.role}</span></span>
+            <span>{user.nom} <span className="text-muted">({user.role})</span></span>
             <Button appearance="subtle" shape="circular" onClick={async () => { await logout(); router.replace("/login"); }}>Déconnexion</Button>
           </div>
         </header>
-        <main className="flex-1 bg-background p-6">{children}</main>
+        <main className="flex-1 bg-background p-3">{children}</main>
       </div>
     </div>
   );
@@ -78,7 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 function SideNav() {
   const pathname = usePathname();
   return (
-      <nav aria-label="Principal" className="space-y-4">
+      <nav aria-label="Principal" className="space-y-2">
         {MENU.map((g) => (
           <div key={g.titre}>
             <p className="px-3.5 pb-1 text-xs font-semibold text-muted">{g.titre}</p>

@@ -54,6 +54,9 @@ export const montantLigne = (l: Pick<BordereauLigne, "quantite" | "pu">) =>
 export const totalBordereau = (b: Pick<Bordereau, "lignes">) =>
   b.lignes.reduce((s, l) => s + montantLigne(l), 0);
 
+/** Quantité d'une ligne convertie en pièces (unité de tenue du stock). */
+export const quantiteBase = (l: Pick<BordereauLigne, "quantite" | "coef">) => l.quantite * (l.coef ?? 1);
+
 /** PU applicable : saisi si le type l'autorise, sinon prix de revient. */
 export const puApplicable = (t: TypeBordereau, saisi: number, prixRevient: number) =>
   t.puEditable ? saisi : prixRevient;
@@ -77,7 +80,7 @@ export function controleStock(
   const cumul = new Map<string, number>();
   const erreurs: ErreurStock[] = [];
   lignes.forEach((l, i) => {
-    const mvt = type.sens * l.quantite;
+    const mvt = type.sens * quantiteBase(l);
     if (mvt >= 0) return;
     const k = `${l.depot}|${l.article}|${l.etat}`;
     const demande = (cumul.get(k) ?? 0) + -mvt;
@@ -109,10 +112,10 @@ export function appliquerBordereau(
   };
   const f = inverse ? -1 : 1;
   for (const l of b.lignes) {
-    touch(l.depot, l.article).parEtat[l.etat] += f * type.sens * l.quantite;
+    touch(l.depot, l.article).parEtat[l.etat] += f * type.sens * quantiteBase(l);
     // Transfert sortie : l'entrée correspondante dans le dépôt destinataire.
     if (type.depotDestinataire && b.depotDest) {
-      touch(b.depotDest, l.article).parEtat[l.etat] += f * l.quantite;
+      touch(b.depotDest, l.article).parEtat[l.etat] += f * quantiteBase(l);
     }
   }
   return out;

@@ -36,6 +36,8 @@ function db(): Store {
   try {
     const raw = typeof localStorage !== "undefined" ? localStorage.getItem(KEY) : null;
     store = raw ? (JSON.parse(raw) as Store) : initial();
+    // Complète les articles déjà enregistrés avec les champs ajoutés depuis (sans écraser les saisies).
+    store.refs.articles = store.refs.articles.map((a) => ({ ...REFERENTIELS.articles.find((x) => x.code === a.code), ...a }));
   } catch {
     store = initial();
   }
@@ -161,7 +163,7 @@ export const mockApi: Api = {
       // Prix : PU saisi seulement si le type l'autorise.
       const lignes = draft.lignes.map((l) => {
         const a = s.refs.articles.find((x) => x.code === l.article);
-        return { ...l, pu: t.puEditable ? l.pu : (a?.prixRevient ?? l.pu) };
+        return { ...l, pu: t.puEditable || !a ? l.pu : a.prixRevient * (l.coef ?? 1) };
       });
       const d = { ...draft, lignes };
       checkDraft(d, base);

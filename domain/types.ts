@@ -12,6 +12,12 @@ export const ETAT_LABEL: Record<Etat, string> = {
 
 export type Id = string;
 
+/** Unités de saisie d'un mouvement. Le stock est toujours tenu en pièces. */
+export const UNITES = [
+  { code: "PCS", label: "Pièces", coef: 1 },
+  { code: "CTN", label: "Cartons", coef: 30 },
+] as const;
+
 // ───────────── Référentiels ─────────────
 export interface Etablissement { code: string; libelle: string }
 export interface Depot { code: string; libelle: string; etablissement: string }
@@ -22,6 +28,13 @@ export interface Fournisseur { code: string; libelle: string }
 
 export interface Article {
   code: string;
+  /** Référence commerciale / fabricant. */
+  reference?: string;
+  tarifPublic?: number;
+  /** Par unité de base (pièce) : kg, kg, litres. */
+  poidsBrut?: number;
+  poidsNet?: number;
+  volume?: number;
   designation: string;
   unite: string;
   famille: string;
@@ -72,6 +85,9 @@ export interface BordereauLigne {
   etat: Etat;
   quantite: number;
   unite: string;
+  /** Nombre de pièces par unité saisie (PCS = 1, CTN = 30). */
+  coef?: number;
+  /** Prix par unité saisie. */
   pu: number;
 }
 

@@ -5,18 +5,18 @@ import type { Article, BordereauLigne, TypeBordereau } from "./types";
 export type Ligne = BordereauLigne & { montant: number };
 
 export const ligneVide = (depot: string): Ligne => ({
-  article: "", designation: "", depot, etat: "STOCK", quantite: NaN, unite: "", pu: 0, montant: 0,
+  article: "", designation: "", depot, etat: "STOCK", quantite: NaN, unite: "", coef: 1, pu: 0, montant: 0,
 });
 
 /** Recalcule PU et montant ; si l'article change, reprend désignation, unité et prix de revient. */
 export function recalculer(l: Ligne, type: TypeBordereau | undefined, article: Article | undefined, articleChange = false): Ligne {
   let next = { ...l };
   if (article && articleChange) {
-    next = { ...next, designation: article.designation, unite: article.unite };
+    next = { ...next, designation: article.designation, unite: article.unite === "U" ? "PCS" : article.unite, coef: 1 };
     if (!type?.puEditable) next.pu = article.prixRevient;
     else if (!next.pu) next.pu = article.prixRevient; // proposition par défaut, modifiable
   }
-  if (type && article && !type.puEditable) next.pu = puApplicable(type, next.pu, article.prixRevient);
+  if (type && article && !type.puEditable) next.pu = puApplicable(type, next.pu, article.prixRevient * (next.coef ?? 1));
   const q = Number.isFinite(next.quantite) ? next.quantite : 0;
   next.montant = montantLigne({ quantite: q, pu: Number.isFinite(next.pu) ? next.pu : 0 });
   return next;
