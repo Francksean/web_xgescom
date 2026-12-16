@@ -79,4 +79,23 @@ describe("inventaire normal (mock)", () => {
   it("express : refuse un article non tenu en stock", async () => {
     await expect(api.inventaires.express({ etablissement: "01", depot: "D01", date: "2026-12-13", lignes: [{ article: "S001", quantite: 1 }] })).rejects.toThrow(/tenu en stock/);
   });
+  it("express : création, rappel et modification d'un brouillon, puis annulation", async () => {
+    const cree = await api.inventaires.express({ etablissement: "01", depot: "D01", date: "2026-12-13", lignes: [{ article: "A001", quantite: 118 }] });
+    expect(cree.express).toBe(true);
+    expect(cree.lignes[0].theorique.STOCK).toBe(120);
+
+    const mod = await api.inventaires.express({ numero: cree.numero, etablissement: "01", depot: "D01", date: "2026-12-13", lignes: [{ article: "A001", quantite: 117 }, { article: "A005", quantite: 199 }] });
+    expect(mod.numero).toBe(cree.numero);
+    expect(mod.lignes).toHaveLength(2);
+    expect((await api.inventaires.list())).toHaveLength(1);
+
+    await api.inventaires.annulerExpress(cree.numero);
+    expect(await api.inventaires.list()).toHaveLength(0);
+  });
+  it("express : un brouillon validé n'est plus modifiable", async () => {
+    const cree = await api.inventaires.express({ etablissement: "01", depot: "D01", date: "2026-12-13", lignes: [{ article: "A001", quantite: 118 }] });
+    await api.inventaires.valider(cree.numero);
+    await expect(api.inventaires.express({ numero: cree.numero, etablissement: "01", depot: "D01", date: "2026-12-13", lignes: [{ article: "A001", quantite: 100 }] })).rejects.toThrow(/clos/);
+    await expect(api.inventaires.annulerExpress(cree.numero)).rejects.toThrow(/clos/);
+  });
 });

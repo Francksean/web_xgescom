@@ -104,9 +104,13 @@ export interface Api {
     majFichier(numero: number, o: MajFichierOptions): Promise<Inventaire>;
     valider(numero: number): Promise<Inventaire>;
     epurer(numero: number): Promise<void>;
+    /** `numero` renseigné : met à jour le brouillon express existant (non validé). */
     express(draft: {
+      numero?: number;
       etablissement: string; depot: string; date: string; commentaire?: string;
       lignes: Array<{ article: string; quantite: number; dateReleve?: string }>;
     }): Promise<Inventaire>;
+    /** Annule (supprime) une saisie express non validée. */
+    annulerExpress(numero: number): Promise<void>;
   };
 }

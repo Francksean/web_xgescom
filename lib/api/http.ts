@@ -56,5 +56,6 @@ export const httpApi: Api = {
     valider: (n) => call("POST", `/inventaires/${n}/validation`),
     epurer: (n) => call("DELETE", `/inventaires/${n}`),
     express: (d) => call("POST", "/inventaires/express", d),
+    annulerExpress: (n) => call("DELETE", `/inventaires/express/${n}`),
   },
 };

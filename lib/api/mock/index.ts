@@ -319,18 +319,42 @@ export const mockApi: Api = {
 
     async express(d) {
       const s = db();
+      if (!d.lignes.length) fail("Aucune ligne à enregistrer.");
+      if ((d.commentaire ?? "").length > 30) fail("Commentaire limité à 30 caractères.");
+      const vus = new Set<string>();
       const lignes = d.lignes.map((x): InventaireLigne => {
         const a = s.refs.articles.find((y) => y.code === x.article) ?? fail(`Article inconnu : ${x.article}`);
         if (!a.tenuEnStock) fail(`${a.code} n'est pas tenu en stock : inventaire express impossible.`);
         if (x.quantite < 0) fail("Quantité négative interdite.");
+        if (vus.has(a.code)) fail(`Article ${a.code} saisi plusieurs fois.`);
+        vus.add(a.code);
         return { ...ligneInventaire(d.depot, a), comptee: { ...emptyEtats(), STOCK: x.quantite }, dateReleve: x.dateReleve ?? d.date };
       });
-      const i: Inventaire = {
-        id: crypto.randomUUID(), numero: s.seqInventaire++, etablissement: d.etablissement, depot: d.depot,
-        date: d.date, commentaire: d.commentaire, express: true, statut: "EN_RELEVE", lignes,
-      };
-      s.inventaires.push(i); persist();
+      let i: Inventaire;
+      if (d.numero != null) {
+        i = inv(d.numero);
+        if (!i.express) fail(`L'inventaire n° ${d.numero} n'est pas un inventaire express.`);
+        if (i.statut === "VALIDE" || i.statut === "EPURE") fail("Inventaire clos : modification impossible.");
+        i.etablissement = d.etablissement; i.depot = d.depot; i.date = d.date; i.commentaire = d.commentaire; i.lignes = lignes;
+      } else {
+        i = {
+          id: crypto.randomUUID(), numero: s.seqInventaire++, etablissement: d.etablissement, depot: d.depot,
+          date: d.date, commentaire: d.commentaire, express: true, statut: "EN_RELEVE", lignes,
+        };
+        s.inventaires.push(i);
+      }
+      persist();
       return wait(i);
+    },
+
+    async annulerExpress(numero) {
+      const s = db();
+      const i = inv(numero);
+      if (!i.express) fail(`L'inventaire n° ${numero} n'est pas un inventaire express.`);
+      if (i.statut !== "EN_RELEVE" && i.statut !== "PREPARE") fail("Inventaire clos : annulation impossible.");
+      s.inventaires = s.inventaires.filter((x) => x.numero !== numero);
+      persist();
+      await wait(null);
     },
   },
 };
