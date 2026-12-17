@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button, Field, Input, MessageBar, MessageBarBody, MessageBarTitle } from "@fluentui/react-components";
 import { ArrowSync20Regular } from "@fluentui/react-icons";
-import { api } from "@/lib/api";
-import { useInventaire, useReferentiel, useRefreshInventaires } from "@/lib/hooks";
+import { messageErreur } from "@/lib/api/errors";
+import { inventairesService, useInventaire, useReferentiel, useRefreshInventaires } from "@/modules";
 import { useNumero } from "@/lib/useNumero";
 import { useHotkeys } from "@/lib/useHotkeys";
 import { DataGrid, type Col } from "../DataGrid";
@@ -44,19 +44,13 @@ export function ReleveZone() {
   ];
 
   const save = useMutation({
-    mutationFn: () => {
-      const doublons = saisies.filter((r, i) => saisies.findIndex((x) => x.article === r.article) !== i);
-      if (doublons.length) throw new Error(`Article saisi deux fois dans cette zone : ${doublons[0].article}. Regroupez les quantités sur une seule ligne.`);
-      return api.inventaires.saisirReleves(inv!.numero, saisies.map((r) => ({
-        article: r.article, zone, dateReleve: date, cumul: true, quantites: { STOCK: r.quantite },
-      })));
-    },
+    mutationFn: async () => inventairesService.saisirZone(inv!.numero, zone, date, saisies),
     onSuccess: async () => {
       await refresh();
       toast.ok(`${saisies.length} article(s) ajouté(s) à la zone ${zone}.`);
       setRows([vide()]); setErreur(null);
     },
-    onError: (e) => setErreur(e instanceof Error ? e.message : "Enregistrement impossible."),
+    onError: (e) => setErreur(messageErreur(e, "Enregistrement impossible.")),
   });
   const enregistrer = () => { if (inv && zone && saisies.length && !save.isPending) { setErreur(null); save.mutate(); } };
   useHotkeys({ onSave: enregistrer });

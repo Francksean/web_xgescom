@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { MessageBar, MessageBarBody, MessageBarTitle } from "@fluentui/react-components";
-import { api } from "@/lib/api";
-import { useAuth } from "@/lib/auth/context";
-import { useInventaire, useRefreshInventaires } from "@/lib/hooks";
+import { messageErreur } from "@/lib/api/errors";
+import { useAuth } from "@/modules";
+import { inventairesService, useInventaire, useRefreshInventaires } from "@/modules";
 import { useNumero } from "@/lib/useNumero";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { useToast } from "../Toast";
@@ -23,9 +23,9 @@ export function Epuration() {
   const [erreur, setErreur] = useState<string | null>(null);
 
   const epurer = useMutation({
-    mutationFn: () => api.inventaires.epurer(inv!.numero),
+    mutationFn: () => inventairesService.epurer(inv!.numero),
     onSuccess: async () => { toast.ok(`Fiches de l'inventaire n° ${inv!.numero} supprimées.`); setConfirm(false); setNumero(undefined); await refresh(); },
-    onError: (e) => { setErreur(e instanceof Error ? e.message : "Épuration impossible."); setConfirm(false); },
+    onError: (e) => { setErreur(messageErreur(e, "Épuration impossible.")); setConfirm(false); },
   });
 
   return (

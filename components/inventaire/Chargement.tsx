@@ -5,8 +5,8 @@ import * as XLSX from "xlsx";
 import { useMutation } from "@tanstack/react-query";
 import { Button, Field, Input, MessageBar, MessageBarBody, MessageBarTitle, Select, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { ArrowUpload20Regular } from "@fluentui/react-icons";
-import { api } from "@/lib/api";
-import { useInventaire, useRefreshInventaires } from "@/lib/hooks";
+import { messageErreur } from "@/lib/api/errors";
+import { inventairesService, useInventaire, useRefreshInventaires } from "@/modules";
 import { useNumero } from "@/lib/useNumero";
 import { analyserChargement, type AnalyseChargement } from "@/domain/chargement";
 import { useToast } from "../Toast";
@@ -46,9 +46,9 @@ export function Chargement() {
   }
 
   const charger = useMutation({
-    mutationFn: () => api.inventaires.saisirReleves(inv!.numero, analyse!.valides.map((v) => ({ article: v.article, dateReleve: date, quantites: { STOCK: v.quantite } }))),
+    mutationFn: () => inventairesService.chargerReleves(inv!.numero, date, analyse!.valides),
     onSuccess: async () => { await refresh(); toast.ok(`${analyse!.valides.length} relevé(s) chargé(s).`); setLignes(null); setNom(""); },
-    onError: (e) => setErreur(e instanceof Error ? e.message : "Chargement impossible."),
+    onError: (e) => setErreur(messageErreur(e, "Chargement impossible.")),
   });
 
   return (

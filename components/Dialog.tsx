@@ -1,6 +1,14 @@
 "use client";
 
-import { Button, Dialog as FDialog, DialogBody, DialogContent, DialogSurface, DialogTitle, makeStyles } from "@fluentui/react-components";
+import {
+  Button,
+  Dialog as FDialog,
+  DialogBody,
+  DialogContent,
+  DialogSurface,
+  DialogTitle,
+  makeStyles,
+} from "@fluentui/react-components";
 import { Dismiss24Regular } from "@fluentui/react-icons";
 
 const useStyles = makeStyles({
@@ -21,15 +29,35 @@ export function Dialog({ open, onClose, title, children, wide }: Props) {
   return (
     // Les évènements React traversent les portails : on empêche Entrée/flèches d'atteindre la grille sous-jacente.
     <span onKeyDown={(e) => e.stopPropagation()}>
-    <FDialog open={open} onOpenChange={(_, d) => { if (!d.open) onClose(); }} modalType="modal">
-      <DialogSurface className={s.surface} style={{ maxWidth: wide ? "48rem" : "32rem", width: "95vw" }}>
-        <div style={{ height: 4, background: "var(--xg-vivid)" }} aria-hidden />
-        <DialogBody style={{ padding: "1.25rem" }}>
-          <DialogTitle action={<Button appearance="subtle" shape="circular" aria-label="Fermer" icon={<Dismiss24Regular />} onClick={onClose} />}>{title}</DialogTitle>
-          <DialogContent>{open && children}</DialogContent>
-        </DialogBody>
-      </DialogSurface>
-    </FDialog>
+      <FDialog
+        open={open}
+        onOpenChange={(_, d) => {
+          if (!d.open) onClose();
+        }}
+        modalType="modal"
+      >
+        <DialogSurface
+          className={s.surface}
+          style={{ maxWidth: wide ? "48rem" : "32rem", width: "95vw" }}
+        >
+          <DialogBody style={{ padding: "1.25rem" }}>
+            <DialogTitle
+              action={
+                <Button
+                  appearance="subtle"
+                  shape="circular"
+                  aria-label="Fermer"
+                  icon={<Dismiss24Regular />}
+                  onClick={onClose}
+                />
+              }
+            >
+              {title}
+            </DialogTitle>
+            <DialogContent>{open && children}</DialogContent>
+          </DialogBody>
+        </DialogSurface>
+      </FDialog>
     </span>
   );
 }

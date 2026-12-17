@@ -16,7 +16,7 @@ const art = (
 ): Article => ({
   code, designation, famille, prixRevient, unite: "PCS", tenuEnStock: true,
   reference: `REF-${code}`, tarifPublic: Math.round(prixRevient * 1.3),
-  fournisseur: "F01", rayon: "R1", emplacement: "E1", nature: "ART", ...extra,
+  fournisseur: "F01", rayon: "R1", emplacement: "E1", nature: "001", ...extra,
 });
 
 export const REFERENTIELS: Referentiels = {
@@ -42,6 +42,8 @@ export const REFERENTIELS: Referentiels = {
     art("A006", "Article divers", "HYG", 0, { divers: true }),
     art("S001", "Prestation livraison", "HYG", 0, { tenuEnStock: false }),
   ],
+  naturesArticles: [{ code: "001", libelle: "Achat local" }, { code: "002", libelle: "Achat import" }],
+  naturesTiers: [{ code: "FOU", libelle: "Fournisseur" }, { code: "CLI", libelle: "Client" }],
   typesBordereau: [
     { code: "AC", libelle: "Achat", sens: 1, puEditable: true, depotDestinataire: false, numeroMarche: false },
     { code: "SM", libelle: "Sortie sur marché", sens: -1, puEditable: false, depotDestinataire: false, numeroMarche: true },
@@ -50,6 +52,7 @@ export const REFERENTIELS: Referentiels = {
     { code: "DN", libelle: "Dons", sens: -1, puEditable: false, depotDestinataire: false, numeroMarche: false },
     { code: "PR", libelle: "Sortie pour prêt", sens: -1, puEditable: false, depotDestinataire: false, numeroMarche: false },
     { code: "RP", libelle: "Retour de prêt", sens: 1, puEditable: false, depotDestinataire: false, numeroMarche: false },
+    { code: "CI", libelle: "Consommation interne", sens: -1, puEditable: false, depotDestinataire: false, numeroMarche: false },
     { code: "RI", libelle: "Régularisation inventaire", sens: 1, puEditable: true, depotDestinataire: false, numeroMarche: false },
   ],
 };

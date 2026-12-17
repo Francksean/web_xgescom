@@ -2,14 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type BordereauDraft } from "@/lib/api";
-import { useReferentiel, useStock } from "@/lib/hooks";
-import { useAuth } from "@/lib/auth/context";
+import { messageErreur } from "@/lib/api/errors";
+import { useActionBordereau, useAuth, useBordereauSource, useEnregistrerBordereau, useReferentiel, useStock, type SourceBordereau } from "@/modules";
 import { useHotkeys } from "@/lib/useHotkeys";
 import { appliquerBordereau, bordereauModifiable, controleStock, quantiteBase, totalBordereau } from "@/domain/rules";
 import { ligneVide, recalculer, validerEntete, validerLignes, type Ligne } from "@/domain/bordereau-form";
-import { ETATS, ETAT_LABEL, type Article, type Depot, type EtatBordereau, type StockLigne, type TypeBordereau } from "@/domain/types";
+import { ETATS, ETAT_LABEL, type Article, type Depot, type StockLigne, type TypeBordereau } from "@/domain/types";
 import { Button, Field, Input, MessageBar, MessageBarBody, MessageBarTitle, Select, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { ArrowLeft20Regular, ArrowRight20Regular, Checkmark20Regular } from "@fluentui/react-icons";
 import { ActionBar, type Action } from "./ActionBar";
@@ -24,9 +22,8 @@ import { UniteCell } from "./bordereau/UniteCell";
 import { InfosArticle } from "./bordereau/InfosArticle";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
-const aujourdhui = () => new Date().toISOString().slice(0, 10);
 
-interface Source { id?: string; numero?: number; etatBordereau?: EtatBordereau; draft: BordereauDraft }
+type Source = SourceBordereau;
 
 /** Charge le bordereau (id), ou le brouillon issu d'une duplication / transformation, ou un brouillon vierge. */
 export function BordereauScreen({ id, from, type }: { id?: string; from?: string; type?: string }) {
@@ -40,17 +37,7 @@ export function BordereauScreen({ id, from, type }: { id?: string; from?: string
   // Incrémenté seulement après un enregistrement ou un abandon : un simple rechargement des données
   // ne doit jamais recréer le formulaire (sinon la saisie en cours et l'étape sont perdues).
   const [version, setVersion] = useState(0);
-  const src = useQuery({
-    queryKey: ["bordereau-src", id ?? from ?? "new", type ?? ""],
-    gcTime: 0,
-    staleTime: Infinity,
-    refetchOnReconnect: false,
-    queryFn: async (): Promise<Source> => {
-      if (id) { const b = await api.bordereaux.get(id); const { id: i, numero, etatBordereau, ...rest } = b; return { id: i, numero, etatBordereau, draft: rest }; }
-      if (from) return { draft: type ? await api.bordereaux.transformer(from, type) : await api.bordereaux.dupliquer(from) };
-      return { draft: { etablissement: user?.etablissement ?? "01", type: "", depot: "", date: aujourdhui(), lignes: [] } };
-    },
-  });
+  const src = useBordereauSource({ id, from, type }, user?.etablissement ?? "01");
 
   const erreur = [src, stock, ...Object.values(refs)].find((q) => q.isError);
   if (erreur) return <p role="alert" className="text-danger">{(erreur.error as Error).message}</p>;
@@ -73,7 +60,6 @@ interface EditorProps {
 
 function Editor({ onReset, source, stock, articles, depots, types, etabs, fournisseurs }: EditorProps) {
   const router = useRouter();
-  const qc = useQueryClient();
   const toast = useToast();
   const { can } = useAuth();
   const { id, numero, etatBordereau, draft } = source;
@@ -124,16 +110,14 @@ function Editor({ onReset, source, stock, articles, depots, types, etabs, fourni
     return out;
   }, [type, lignes, base, lecture]);
 
-  const save = useMutation({
-    mutationFn: (b: BordereauDraft) => api.bordereaux.save(b),
+  const save = useEnregistrerBordereau({
     onSuccess: async (b) => {
-      await Promise.all([qc.invalidateQueries({ queryKey: ["stock"] }), qc.invalidateQueries({ queryKey: ["bordereaux"] }), qc.invalidateQueries({ queryKey: ["bordereau-src"] })]);
       toast.ok(`Bordereau n° ${b.numero} enregistré.`);
       const imprimer = confirm("Imprimer le bordereau ?");
       onReset();
       router.push(imprimer ? `/stock/bordereaux/${b.id}/imprimer` : `/stock/bordereaux/${b.id}`);
     },
-    onError: (e) => setRefus(e instanceof Error ? e.message : "Échec de l'enregistrement."),
+    onError: (e) => setRefus(messageErreur(e, "Échec de l'enregistrement.")),
   });
 
   const erreursEntete = () => validerEntete(h, type, lignes);
@@ -158,17 +142,15 @@ function Editor({ onReset, source, stock, articles, depots, types, etabs, fourni
 
   useHotkeys({ onSave: editing ? enregistrer : undefined });
 
-  const act = useMutation({
-    mutationFn: (a: "annuler" | "cloturer") => (a === "annuler" ? api.bordereaux.annuler(id!) : api.bordereaux.cloturer(id!)),
-    onSuccess: async (_b, a) => {
-      await Promise.all([qc.invalidateQueries({ queryKey: ["stock"] }), qc.invalidateQueries({ queryKey: ["bordereaux"] })]);
+  const act = useActionBordereau(id, {
+    onSuccess: (a) => {
       toast.ok(a === "annuler" ? "Bordereau annulé." : "Bordereau clôturé.");
-      await qc.invalidateQueries({ queryKey: ["bordereau-src"] }); onReset(); router.push("/stock/bordereaux");
+      onReset(); router.push("/stock/bordereaux");
     },
-    onError: (e) => toast.erreur(e instanceof Error ? e.message : "Opération impossible."),
+    onError: (e) => toast.erreur(messageErreur(e)),
   });
 
-  const enStock = articles.filter((a) => a.tenuEnStock);
+  const enStock = articles.filter((a) => a.tenuEnStock && (type?.toutesNaturesArticles !== false || (type.naturesArticles ?? []).includes(a.nature ?? "")));
   const cols: Col<Ligne>[] = [
     { key: "article", header: "Code article", kind: "custom", width: "11rem",
       render: (r, update) => <ArticleCell value={r.article} onChange={(article) => update({ article })} articles={enStock} stock={base} depots={depots} etablissement={h.etablissement} /> },
@@ -229,7 +211,7 @@ function Editor({ onReset, source, stock, articles, depots, types, etabs, fourni
       {erreurs.length > 0 && (
         <MessageBar intent="error" role="alert" layout="multiline">
           <MessageBarBody>
-            <MessageBarTitle>À corriger avant d'enregistrer</MessageBarTitle>
+            <MessageBarTitle>À corriger avant d&apos;enregistrer</MessageBarTitle>
             <ul className="list-disc pl-5">{erreurs.map((e) => <li key={e}>{e}</li>)}</ul>
           </MessageBarBody>
         </MessageBar>
@@ -242,7 +224,7 @@ function Editor({ onReset, source, stock, articles, depots, types, etabs, fourni
             <Field label="Numéro de bordereau">
               <Input readOnly value={numero ? String(numero) : ""} placeholder="Attribué à l'enregistrement" />
             </Field>
-            <LookupField silent={!soumis} label="Type de bordereau" required value={h.type} onChange={onType} items={types.map((t) => ({ code: t.code, label: t.libelle }))} disabled={!!id} />
+            <LookupField silent={!soumis} label="Type de bordereau" required value={h.type} onChange={onType} items={types.filter((t) => t.saisieAutorisee !== false || t.code === h.type).map((t) => ({ code: t.code, label: t.libelle }))} disabled={!!id} />
             <LookupField silent={!soumis} label="Établissement" required value={h.etablissement} onChange={(v) => set("etablissement", v)} items={etabs} disabled={!!id} />
             <LookupField silent={!soumis} label="Code dépôt" required value={h.depot} onChange={onDepot} items={depotsEtab} />
             <Field label="Date du bordereau" required>

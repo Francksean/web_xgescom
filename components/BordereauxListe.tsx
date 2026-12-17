@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { Button, Field, Input, Select, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { Add20Regular } from "@fluentui/react-icons";
 import { PageHeader, PrimaryButton } from "./ui";
-import { useQuery } from "@tanstack/react-query";
-import { api, type BordereauCriteres } from "@/lib/api";
-import { useReferentiel } from "@/lib/hooks";
+import type { BordereauCriteres } from "@/lib/api";
+import { messageErreur } from "@/lib/api/errors";
+import { selectRecherche, useBordereaux, useBordereauxStore, useReferentiel } from "@/modules";
 import { totalBordereau } from "@/domain/rules";
 import type { EtatBordereau } from "@/domain/types";
 import { CriteriaPanel } from "./CriteriaPanel";
@@ -22,10 +21,13 @@ const nettoyer = (c: Record<string, string>): BordereauCriteres => {
   return o as BordereauCriteres;
 };
 
-export function BordereauxListe() {
-  const [form, setForm] = useState<Record<string, string>>({});
-  const [criteres, setCriteres] = useState<BordereauCriteres>({});
-  const set = (k: string) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+export function BordereauxListe({ typeFixe, titre = "Gestion des bordereaux", sousTitre = "Rechercher, consulter, annuler ou clôturer les mouvements de stock." }: { typeFixe?: string; titre?: string; sousTitre?: string } = {}) {
+  // La recherche est conservée (store) : en revenant d'un bordereau, la liste retrouve ses critères.
+  const scope = typeFixe ?? "tous";
+  const { form, criteres } = useBordereauxStore(selectRecherche(scope));
+  const { setForm, appliquer, reinitialiser } = useBordereauxStore.getState();
+  const effectifs: BordereauCriteres = typeFixe ? { ...criteres, type: typeFixe } : criteres;
+  const set = (k: string) => (v: string) => setForm(scope, { ...form, [k]: v });
   const inp = (k: string) => ({ value: form[k] ?? "", onChange: (_: unknown, d: { value: string }) => set(k)(d.value) });
 
   const types = useReferentiel("typesBordereau");
@@ -33,19 +35,19 @@ export function BordereauxListe() {
   const etabs = useReferentiel("etablissements");
   const fourn = useReferentiel("fournisseurs");
   const articles = useReferentiel("articles");
-  const res = useQuery({ queryKey: ["bordereaux", criteres], queryFn: () => api.bordereaux.search(criteres) });
+  const res = useBordereaux(effectifs);
 
   const dep = (depots.data ?? []).map((d) => ({ code: d.code, label: d.libelle }));
   const rows = res.data ?? [];
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Gestion des bordereaux" subtitle="Rechercher, consulter, annuler ou clôturer les mouvements de stock."
+      <PageHeader title={titre} subtitle={sousTitre}
         actions={<Link href="/stock/bordereaux/nouveau" tabIndex={-1}><PrimaryButton icon={<Add20Regular />}>Nouveau bordereau</PrimaryButton></Link>} />
 
-      <CriteriaPanel busy={res.isFetching} onSearch={() => setCriteres(nettoyer(form))} onReset={() => { setForm({}); setCriteres({}); }}>
+      <CriteriaPanel busy={res.isFetching} onSearch={() => appliquer(scope, nettoyer(form))} onReset={() => reinitialiser(scope)}>
         <LookupField label="Établissement" value={form.etablissement ?? ""} onChange={set("etablissement")} items={(etabs.data ?? []).map((e) => ({ code: e.code, label: e.libelle }))} />
-        <LookupField label="Type de bordereau" value={form.type ?? ""} onChange={set("type")} items={(types.data ?? []).map((t) => ({ code: t.code, label: t.libelle }))} />
+        <LookupField label="Type de bordereau" disabled={!!typeFixe} value={typeFixe ?? form.type ?? ""} onChange={set("type")} items={(types.data ?? []).map((t) => ({ code: t.code, label: t.libelle }))} />
         <LookupField label="Dépôt" value={form.depot ?? ""} onChange={set("depot")} items={dep} />
         <LookupField label="Dépôt destinataire" value={form.depotDest ?? ""} onChange={set("depotDest")} items={dep} />
         <Field label="Période du"><Input type="date" {...inp("dateDu")} /></Field>
@@ -64,7 +66,7 @@ export function BordereauxListe() {
         </Field>
       </CriteriaPanel>
 
-      {res.isError && <p role="alert" className="text-danger">{(res.error as Error).message}</p>}
+      {res.isError && <p role="alert" className="text-danger">{messageErreur(res.error)}</p>}
       <div className="xg-tablewrap">
         <Table aria-label="Bordereaux" style={{ minWidth: "max-content", width: "100%" }}>
           <TableHeader>

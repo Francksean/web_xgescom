@@ -1,6 +1,6 @@
 import type {
   Article, Bordereau, Depot, Etablissement, EtatBordereau, Famille, Fournisseur,
-  Inventaire, StockLigne, TypeBordereau, Utilisateur, Zone,
+  Inventaire, Nature, StockLigne, TypeBordereau, Utilisateur, Zone,
 } from "@/domain/types";
 
 /** Référentiels minimaux, lus par les listes de valeurs (F9). */
@@ -12,6 +12,8 @@ export interface Referentiels {
   fournisseurs: Fournisseur[];
   articles: Article[];
   typesBordereau: TypeBordereau[];
+  naturesArticles: Nature[];
+  naturesTiers: Nature[];
 }
 export type RefName = keyof Referentiels;
 

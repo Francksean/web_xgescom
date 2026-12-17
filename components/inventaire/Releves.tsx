@@ -3,9 +3,9 @@
 import { useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Checkbox, Field, Input, MessageBar, MessageBarBody, MessageBarTitle } from "@fluentui/react-components";
-import { api } from "@/lib/api";
-import { useAuth } from "@/lib/auth/context";
-import { useInventaire, useRefreshInventaires } from "@/lib/hooks";
+import { messageErreur } from "@/lib/api/errors";
+import { useAuth } from "@/modules";
+import { inventairesService, useInventaire, useRefreshInventaires } from "@/modules";
 import { useNumero } from "@/lib/useNumero";
 import { useHotkeys } from "@/lib/useHotkeys";
 import { ETATS, type Etat, type Inventaire } from "@/domain/types";
@@ -90,10 +90,10 @@ function Editeur({ inv }: { inv: Inventaire }) {
         quantites: Object.fromEntries(ETATS.filter((e) => Number.isFinite(r[e])).map((e) => [e, r[e]])),
       }));
       if (!releves.length) throw new Error("Aucune quantité à enregistrer.");
-      return api.inventaires.saisirReleves(inv.numero, releves);
+      return inventairesService.saisirReleves(inv.numero, releves);
     },
     onSuccess: async () => { await refresh(); modifies.current.clear(); setNModifies(0); toast.ok("Relevés enregistrés."); },
-    onError: (e) => setErreur(e instanceof Error ? e.message : "Enregistrement impossible."),
+    onError: (e) => setErreur(messageErreur(e, "Enregistrement impossible.")),
   });
 
   useHotkeys({ onSave: () => { if (nModifies && !save.isPending) { setErreur(null); save.mutate(); } } });

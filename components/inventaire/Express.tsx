@@ -5,9 +5,9 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button, Field, Input, MessageBar, MessageBarBody, MessageBarTitle, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { Print20Regular, Save20Regular, Search20Regular } from "@fluentui/react-icons";
-import { api } from "@/lib/api";
-import { useAuth } from "@/lib/auth/context";
-import { useInventaire, useReferentiel, useRefreshInventaires, useStock } from "@/lib/hooks";
+import { messageErreur as texteErreur } from "@/lib/api/errors";
+import { useAuth } from "@/modules";
+import { inventairesService, useInventaire, useReferentiel, useRefreshInventaires, useStock } from "@/modules";
 import { useHotkeys } from "@/lib/useHotkeys";
 import { useNumero } from "@/lib/useNumero";
 import { emptyEtats, sumEtats } from "@/domain/rules";
@@ -32,14 +32,9 @@ export function Express() {
   const [n, setN] = useState("");
   const [erreurInterroger, setErreurInterroger] = useState<string | null>(null);
   const interroger = useMutation({
-    mutationFn: async () => {
-      const inv = await api.inventaires.get(Number(n));
-      if (!inv.express) throw new Error(`L'inventaire n° ${inv.numero} n'est pas un inventaire express.`);
-      if (inv.statut === "VALIDE" || inv.statut === "EPURE") throw new Error(`L'inventaire express n° ${inv.numero} est déjà clos.`);
-      return inv;
-    },
+    mutationFn: () => inventairesService.interrogerExpress(Number(n)),
     onSuccess: (inv) => { setErreurInterroger(null); setNumero(inv.numero); },
-    onError: (e) => setErreurInterroger(e instanceof Error ? e.message : "Recherche impossible."),
+    onError: (e) => setErreurInterroger(texteErreur(e, "Recherche impossible.")),
   });
 
   const erreurRefs = [q, etabs, depots, articles, stock].find((r) => r.isError);
@@ -186,7 +181,7 @@ function ExpressEditeur({ inv, etabs, depots, articles, stock, onSaved, onNew }:
   }
 
   const save = useMutation({
-    mutationFn: () => api.inventaires.express({
+    mutationFn: () => inventairesService.express({
       numero: inv?.numero, etablissement: etab, depot, date, commentaire: commentaire || undefined,
       lignes: remplies.map((r) => ({ article: r.article, quantite: r.quantite, dateReleve: r.dateReleve || date })),
     }),
@@ -195,7 +190,7 @@ function ExpressEditeur({ inv, etabs, depots, articles, stock, onSaved, onNew }:
       toast.ok(`Inventaire express n° ${x.numero} enregistré.`);
       if (!inv) onSaved(x.numero);
     },
-    onError: (e) => setErreur(e instanceof Error ? e.message : "Enregistrement impossible."),
+    onError: (e) => setErreur(texteErreur(e, "Enregistrement impossible.")),
   });
 
   const enregistrer = () => {
@@ -208,14 +203,14 @@ function ExpressEditeur({ inv, etabs, depots, articles, stock, onSaved, onNew }:
   useHotkeys({ onSave: enregistrer });
 
   const annuler = useMutation({
-    mutationFn: () => api.inventaires.annulerExpress(inv!.numero),
+    mutationFn: () => inventairesService.annulerExpress(inv!.numero),
     onSuccess: async () => {
       await refresh();
       toast.ok(`Saisie express n° ${inv!.numero} annulée.`);
       setConfirmAnnuler(false);
       onNew?.();
     },
-    onError: (e) => { setErreur(e instanceof Error ? e.message : "Annulation impossible."); setConfirmAnnuler(false); },
+    onError: (e) => { setErreur(texteErreur(e, "Annulation impossible.")); setConfirmAnnuler(false); },
   });
 
   return (

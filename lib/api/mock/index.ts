@@ -6,6 +6,7 @@ import type {
   Bordereau, Etat, Inventaire, InventaireLigne, StockLigne, TypeBordereau, Utilisateur,
 } from "@/domain/types";
 import type { Api, BordereauCriteres, BordereauDraft, PreparationCriteres, Referentiels } from "../types";
+import { ApiError } from "../errors";
 import { BORDEREAUX, INVENTAIRES, REFERENTIELS, STOCK, USERS } from "./seed";
 
 interface Store {
@@ -35,9 +36,12 @@ function db(): Store {
   if (store) return store;
   try {
     const raw = typeof localStorage !== "undefined" ? localStorage.getItem(KEY) : null;
-    store = raw ? (JSON.parse(raw) as Store) : initial();
-    // Complète les articles déjà enregistrés avec les champs ajoutés depuis (sans écraser les saisies).
-    store.refs.articles = store.refs.articles.map((a) => ({ ...REFERENTIELS.articles.find((x) => x.code === a.code), ...a }));
+    const s = raw ? (JSON.parse(raw) as Store) : initial();
+    // Complète les référentiels déjà enregistrés avec les éléments ajoutés depuis (sans écraser les saisies).
+    for (const k of Object.keys(REFERENTIELS) as (keyof Referentiels)[]) (s.refs[k] as unknown) ??= clone(REFERENTIELS[k]);
+    s.refs.typesBordereau = [...s.refs.typesBordereau, ...REFERENTIELS.typesBordereau.filter((t) => !s.refs.typesBordereau.some((x) => x.code === t.code))];
+    s.refs.articles = s.refs.articles.map((a) => ({ ...REFERENTIELS.articles.find((x) => x.code === a.code), ...a }));
+    store = s;
   } catch {
     store = initial();
   }
@@ -49,7 +53,7 @@ function persist() {
   } catch { /* quota : on ignore, le mock reste en mémoire */ }
 }
 const wait = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(clone(v)), 80));
-const fail = (m: string): never => { throw new Error(m); };
+const fail = (m: string): never => { throw new ApiError(m, 400); };
 
 export const resetMock = () => { store = initial(); persist(); };
 
@@ -62,6 +66,7 @@ function stockArticle(depot: string, article: string): Record<Etat, number> {
 
 function checkDraft(b: BordereauDraft, ancienStock: StockLigne[]) {
   const t = typeDe(b.type);
+  if (!b.id && t.saisieAutorisee === false) fail(`La saisie est interdite pour le type ${t.code}.`);
   if (!b.lignes.length) fail("Le bordereau ne contient aucune ligne.");
   if (t.depotDestinataire && !b.depotDest) fail("Dépôt destinataire obligatoire.");
   if (t.numeroMarche && !b.numeroMarche) fail("Numéro de marché obligatoire.");
@@ -73,6 +78,7 @@ function checkDraft(b: BordereauDraft, ancienStock: StockLigne[]) {
     const a = db().refs.articles.find((x) => x.code === l.article);
     if (!a) fail(`Article inconnu : ${l.article}`);
     if (a && !a.tenuEnStock) fail(`${l.article} n'est pas tenu en stock.`);
+    if (a && t.toutesNaturesArticles === false && !(t.naturesArticles ?? []).includes(a.nature ?? "")) fail(`La nature de ${l.article} n'est pas autorisée pour le type ${t.code}.`);
   }
   const err = controleStock(t, b.lignes, ancienStock);
   if (err.length) {

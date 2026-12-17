@@ -4,14 +4,12 @@ import Link from "next/link";
 import { Button } from "@fluentui/react-components";
 import { Print20Regular } from "@fluentui/react-icons";
 import { PrimaryButton } from "./ui";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
-import { useReferentiel } from "@/lib/hooks";
+import { useBordereauImpression, useReferentiel } from "@/modules";
 import { BordereauDocument } from "./BordereauDocument";
 
 /** Édition d'un bordereau : aperçu écran + impression navigateur (styles @media print). */
 export function BordereauImpression({ id }: { id: string }) {
-  const b = useQuery({ queryKey: ["bordereau-print", id], queryFn: () => api.bordereaux.get(id), gcTime: 0 });
+  const b = useBordereauImpression(id);
   const types = useReferentiel("typesBordereau");
   const depots = useReferentiel("depots");
 

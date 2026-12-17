@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Button, ProgressBar, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { Add20Regular } from "@fluentui/react-icons";
-import { useInventaires } from "@/lib/hooks";
+import { useInventaires } from "@/modules";
 import { PageHeader, PrimaryButton } from "../ui";
 import { StatusBadge } from "../StatusBadge";
 

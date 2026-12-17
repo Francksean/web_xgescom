@@ -25,6 +25,7 @@ export interface Zone { code: string; libelle: string; depot: string }
 export interface Famille { code: string; libelle: string }
 export interface SousFamille { code: string; libelle: string; famille: string }
 export interface Fournisseur { code: string; libelle: string }
+export interface Nature { code: string; libelle: string }
 
 export interface Article {
   code: string;
@@ -64,6 +65,29 @@ export interface TypeBordereau {
   depotDestinataire: boolean;
   /** Exige un numéro de marché (sortie sur marché). */
   numeroMarche: boolean;
+
+  // Options du paramétrage (écran « Types de bordereaux »). Facultatives : voir `completer` pour les valeurs par défaut.
+  /** Clés d'habilitation (saisie/visualisation, modification, suppression, réédition). */
+  cleSaisie?: string; cleModif?: string; cleSuppr?: string; cleReedition?: string;
+  priseEnCompte?: "SAISIE" | "VALIDATION";
+  typeDoc?: string;
+  compteurBordereau?: "AUTO" | "MANUEL";
+  compteur?: string;
+  compteurDocument?: "AUTO" | "MANUEL";
+  masqueEdition?: string;
+  /** false : plus aucun bordereau de ce type ne peut être créé. */
+  saisieAutorisee?: boolean;
+  saisieTiers?: boolean;
+  /** Quantité seule, quantité + PU (PU saisissable), ou montant. */
+  optionSaisie?: "QTE" | "QTE_PU" | "MONTANT";
+  majQteCde?: boolean; majReserve?: boolean; majPret?: boolean;
+  majStatut?: boolean; signeStatut?: "+" | "-";
+  tarifSaisie?: "BL" | "FACTURES" | "TOUS";
+  tarifSource?: "FICHE_TIERS" | "A_LA_SAISIE" | "FIXE";
+  aComptabiliser?: boolean;
+  toutesNaturesTiers?: boolean; naturesTiers?: string[];
+  /** Si toutesNaturesArticles est faux, seuls les articles de ces natures sont acceptés. */
+  toutesNaturesArticles?: boolean; naturesArticles?: string[];
 }
 
 // ───────────── Stock ─────────────

@@ -1,7 +1,7 @@
 "use client";
 
 import { Field, Select } from "@fluentui/react-components";
-import { useInventaires } from "@/lib/hooks";
+import { useInventaires } from "@/modules";
 import type { Inventaire } from "@/domain/types";
 
 export const STATUT_LABEL: Record<string, string> = {

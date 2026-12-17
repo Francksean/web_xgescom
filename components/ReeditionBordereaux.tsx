@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Button, Checkbox, Field, Input, Select, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { Eye20Regular, Print20Regular } from "@fluentui/react-icons";
-import { api, type BordereauCriteres } from "@/lib/api";
-import { useReferentiel } from "@/lib/hooks";
+import type { BordereauCriteres } from "@/lib/api";
+import { useBordereauxReedition, useReferentiel } from "@/modules";
 import type { Bordereau, EtatBordereau } from "@/domain/types";
 import { totalBordereau } from "@/domain/rules";
 import { BordereauDocument } from "./BordereauDocument";
@@ -38,7 +37,7 @@ export function ReeditionBordereaux() {
   const etabs = useReferentiel("etablissements");
   const fourn = useReferentiel("fournisseurs");
   const articles = useReferentiel("articles");
-  const res = useQuery({ queryKey: ["bordereaux-reedition", criteres], queryFn: () => api.bordereaux.search(criteres) });
+  const res = useBordereauxReedition(criteres);
 
   const dep = (depots.data ?? []).map((d) => ({ code: d.code, label: d.libelle }));
   const rows = res.data ?? [];

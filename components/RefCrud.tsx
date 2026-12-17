@@ -7,8 +7,8 @@ import { Button, Checkbox, Field, Input, Select, Table, TableBody, TableCell, Ta
 import { Add20Regular, ArrowDownload20Regular, ArrowUpload20Regular, Delete20Regular, Edit20Regular } from "@fluentui/react-icons";
 import { PageHeader, PrimaryButton } from "./ui";
 import type { RefName } from "@/lib/api";
-import { useReferentiel, useSaveReferentiel } from "@/lib/hooks";
-import { useAuth } from "@/lib/auth/context";
+import { useReferentiel, useSaveReferentiel } from "@/modules";
+import { useAuth } from "@/modules";
 import {
   coerce, emptyRow, mapHeaders, refConfig, validateRow, REF_CONFIGS,
   type FieldDef, type RefConfig, type Row,

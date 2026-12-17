@@ -59,6 +59,8 @@ export const REF_CONFIGS: RefConfig[] = [
       { key: "divers", label: "Article divers", kind: "boolean" },
     ],
   },
+  { name: "naturesArticles", titre: "Natures d'articles", singulier: "nature d'articles", labelKey: "libelle", fields: [code, libelle] },
+  { name: "naturesTiers", titre: "Natures de tiers", singulier: "nature de tiers", labelKey: "libelle", fields: [code, libelle] },
   {
     name: "typesBordereau", titre: "Types de bordereau", singulier: "type de bordereau", labelKey: "libelle",
     fields: [

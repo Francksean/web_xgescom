@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Field, Input, MessageBar, MessageBarBody } from "@fluentui/react-components";
 import { PrimaryButton } from "@/components/ui";
-import { useAuth } from "@/lib/auth/context";
+import { useAuth } from "@/modules";
 
 function LoginForm() {
   const { login } = useAuth();

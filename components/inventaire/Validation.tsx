@@ -4,9 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { MessageBar, MessageBarBody, MessageBarTitle } from "@fluentui/react-components";
-import { api } from "@/lib/api";
-import { useAuth } from "@/lib/auth/context";
-import { useInventaire, useRefreshInventaires } from "@/lib/hooks";
+import { messageErreur } from "@/lib/api/errors";
+import { useAuth } from "@/modules";
+import { inventairesService, useInventaire, useRefreshInventaires } from "@/modules";
 import { useNumero } from "@/lib/useNumero";
 import { totauxInventaire } from "@/domain/rules";
 import { ConfirmDialog } from "../ConfirmDialog";
@@ -33,9 +33,9 @@ export function Validation() {
   const autorise = can("validerInventaire");
 
   const valider = useMutation({
-    mutationFn: () => api.inventaires.valider(inv!.numero),
+    mutationFn: () => inventairesService.valider(inv!.numero),
     onSuccess: async () => { await refresh(); toast.ok(`Inventaire n° ${inv!.numero} validé : le stock est ajusté.`); setConfirm(false); router.push(`/inventaires/edition?n=${inv!.numero}`); },
-    onError: (e) => { setErreur(e instanceof Error ? e.message : "Validation impossible."); setConfirm(false); },
+    onError: (e) => { setErreur(messageErreur(e, "Validation impossible.")); setConfirm(false); },
   });
 
   return (

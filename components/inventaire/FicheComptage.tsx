@@ -3,8 +3,8 @@
 import { Checkbox, Field, MessageBar, MessageBarBody, Select, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { Print20Regular } from "@fluentui/react-icons";
 import { useState } from "react";
-import { useAuth } from "@/lib/auth/context";
-import { useInventaire } from "@/lib/hooks";
+import { useAuth } from "@/modules";
+import { useInventaire } from "@/modules";
 import { useNumero } from "@/lib/useNumero";
 import { sumEtats } from "@/domain/rules";
 import { PageHeader, PrimaryButton, Surface } from "../ui";

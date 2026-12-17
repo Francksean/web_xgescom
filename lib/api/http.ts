@@ -1,37 +1,21 @@
+import { call, qs } from "./client";
+import type { Utilisateur } from "@/domain/types";
+import { ApiError } from "./errors";
 import type { Api } from "./types";
 
 /**
- * Adaptateur HTTP vers le futur backend. Les routes correspondent à docs/api-contract.md.
- * Les erreurs métier sont attendues sous la forme { message: string } avec un statut 4xx.
+ * Adaptateur HTTP vers le backend (NEXT_PUBLIC_API_URL). Les routes sont décrites dans docs/api-contract.md.
+ * Le transport (délai, erreurs typées, 401) est dans ./client.
  */
-const base = () => process.env.NEXT_PUBLIC_API_URL ?? "";
-
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${base()}${path}`, {
-    method,
-    credentials: "include",
-    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
-  if (!res.ok) {
-    const err = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(err?.message ?? `Erreur ${res.status}`);
-  }
-  return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
-}
-
-const qs = (o?: object) => {
-  const p = new URLSearchParams();
-  Object.entries(o ?? {}).forEach(([k, v]) => v != null && v !== "" && p.set(k, String(v)));
-  const s = p.toString();
-  return s ? `?${s}` : "";
-};
-
 export const httpApi: Api = {
   auth: {
     login: (login, motDePasse) => call("POST", "/auth/login", { login, motDePasse }),
     logout: () => call("POST", "/auth/logout"),
-    me: () => call("GET", "/auth/me"),
+    // Pas de session : 401 → null (et non une erreur), l'écran de connexion prend le relais.
+    me: () => call<Utilisateur | null>("GET", "/auth/me").catch((e) => {
+      if (e instanceof ApiError && e.nonAuthentifie) return null;
+      throw e;
+    }),
   },
   referentiels: {
     list: (name) => call("GET", `/referentiels/${name}`),

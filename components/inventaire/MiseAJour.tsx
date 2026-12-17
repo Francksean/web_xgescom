@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Field, MessageBar, MessageBarBody, MessageBarTitle, Radio, RadioGroup } from "@fluentui/react-components";
-import { api, type MajFichierOptions } from "@/lib/api";
-import { useAuth } from "@/lib/auth/context";
-import { useInventaire, useRefreshInventaires } from "@/lib/hooks";
+import type { MajFichierOptions } from "@/lib/api";
+import { messageErreur } from "@/lib/api/errors";
+import { useAuth } from "@/modules";
+import { inventairesService, useInventaire, useRefreshInventaires } from "@/modules";
 import { useNumero } from "@/lib/useNumero";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { useToast } from "../Toast";
@@ -38,9 +39,9 @@ export function MiseAJour() {
     : (clos ? "L'inventaire est validé : annulez d'abord sa validation." : "");
 
   const run = useMutation({
-    mutationFn: () => api.inventaires.majFichier(inv!.numero, { mode }),
+    mutationFn: () => inventairesService.majFichier(inv!.numero, { mode }),
     onSuccess: async () => { await refresh(); toast.ok(MODES[mode].fait); setConfirm(false); },
-    onError: (e) => { setErreur(e instanceof Error ? e.message : "Mise à jour impossible."); setConfirm(false); },
+    onError: (e) => { setErreur(messageErreur(e, "Mise à jour impossible.")); setConfirm(false); },
   });
 
   return (

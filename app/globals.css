@@ -45,7 +45,7 @@ h1 { letter-spacing: -0.01em; }
   /* Barre de titre : compacte, repère bleu à gauche. */
   .xg-pageheader {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;
-    padding: 0.375rem 0.75rem; border: 1px solid var(--border); border-left: 3px solid var(--brand); border-radius: 3px; background: var(--surface-alt);
+    padding: 0.375rem 0.75rem; border: 1px solid var(--border); border-radius: 3px; background: var(--surface-alt);
   }
   .xg-pageheader h1 { font-size: 15px; }
   .xg-pageheader p { font-size: 12px; margin-top: 0; }
@@ -60,7 +60,6 @@ h1 { letter-spacing: -0.01em; }
   .nav-link { position: relative; display: block; padding: 0.1875rem 0.5rem 0.1875rem 0.75rem; border-radius: 2px; color: var(--foreground); transition: background-color 120ms; }
   .nav-link:hover { background: #f0f0f0; }
   .nav-link[aria-current="page"] { background: var(--xg-wash); font-weight: 600; color: #0f548c; }
-  .nav-link[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 22%; bottom: 22%; width: 3px; border-radius: 3px; background: var(--xg-gradient); }
 
   .brand-mark { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 3px; background: var(--xg-vivid); color: #fff; font-weight: 700; font-size: 0.875rem; box-shadow: none; }
   .avatar { display: grid; place-items: center; width: 1.875rem; height: 1.875rem; border-radius: 9999px; background: var(--xg-gradient); color: #fff; font-size: 0.75rem; font-weight: 600; }
@@ -93,6 +92,11 @@ h1 { letter-spacing: -0.01em; }
   .xg-fiche dd { font-weight: 600; text-align: right; }
   .xg-fiche::after { content: ""; background: #fff; grid-column-end: -1; }
 }
+
+/* Menus déroulants de la barre supérieure. */
+.fui-MenuItem { min-height: 26px; font-size: 13px; }
+.fui-MenuList { padding: 2px; }
+.fui-FluentProvider .xg-menubtn { font-weight: 600; padding-left: 10px; padding-right: 10px; }
 
 /* Contrôles Fluent compacts (hors @layer pour l'emporter sur les styles Griffel). */
 .fui-FluentProvider .fui-Input, .fui-FluentProvider .fui-Select__select { min-height: 26px; height: 26px; }

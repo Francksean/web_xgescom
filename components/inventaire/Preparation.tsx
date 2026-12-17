@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { Button, Checkbox, Field, Input, MessageBar, MessageBarBody, MessageBarTitle, Radio, RadioGroup, Select } from "@fluentui/react-components";
 import { ArrowLeft20Regular, ArrowRight20Regular, Play20Regular } from "@fluentui/react-icons";
-import { api, type PreparationCriteres } from "@/lib/api";
-import { useReferentiel, useRefreshInventaires } from "@/lib/hooks";
-import { useAuth } from "@/lib/auth/context";
+import type { PreparationCriteres } from "@/lib/api";
+import { messageErreur } from "@/lib/api/errors";
+import { inventairesService, useReferentiel, useRefreshInventaires } from "@/modules";
+import { useAuth } from "@/modules";
 import { LookupField } from "../LookupField";
 import { Stepper, type Step } from "../Stepper";
 import { useToast } from "../Toast";
@@ -58,13 +59,13 @@ export function Preparation() {
   };
 
   const preparer = useMutation({
-    mutationFn: () => api.inventaires.preparer(c),
+    mutationFn: () => inventairesService.preparer(c),
     onSuccess: async (i) => {
       await refresh();
       toast.ok(`Inventaire n° ${i.numero} préparé : ${i.lignes.length} articles.`);
       router.push(`/inventaires/fiche-comptage?n=${i.numero}`);
     },
-    onError: (e) => setErreurs([e instanceof Error ? e.message : "La préparation a échoué."]),
+    onError: (e) => setErreurs([messageErreur(e, "La préparation a échoué.")]),
   });
 
   const suivant = () => {

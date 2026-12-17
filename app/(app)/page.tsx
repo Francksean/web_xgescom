@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowSwap24Regular, ClipboardTaskListLtr24Regular, DocumentAdd24Regular, TableSearch24Regular } from "@fluentui/react-icons";
-import { useAuth } from "@/lib/auth/context";
+import { useAuth } from "@/modules";
 
 const RACCOURCIS = [
   { href: "/stock/bordereaux/nouveau", titre: "Nouveau bordereau", texte: "Achat, transfert, avaries, dons, prêts.", icone: <DocumentAdd24Regular /> },

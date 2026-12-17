@@ -38,6 +38,6 @@ export function PageHeader({ title, subtitle, actions, badge }: { title: React.R
 }
 
 /** Surface de contenu : carte arrondie, filet bleu en haut. */
-export function Surface({ children, className, accent = true }: { children: React.ReactNode; className?: string; accent?: boolean }) {
+export function Surface({ children, className, accent = false }: { children: React.ReactNode; className?: string; accent?: boolean }) {
   return <section className={mergeClasses("xg-surface", accent && "xg-surface-accent", className)}>{children}</section>;
 }
